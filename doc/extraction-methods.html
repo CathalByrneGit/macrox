@@ -48,8 +48,9 @@ overflow: visible;
 }
 </style>
 <style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
 pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
 pre > code.sourceCode > span:empty { height: 1.2em; }
 .sourceCode { overflow: visible; }
 code.sourceCode > span { color: inherit; text-decoration: inherit; }
@@ -376,11 +377,11 @@ each table.</p>
 </tr>
 <tr class="odd">
 <td>Scanned PDF, no selectable text</td>
-<td><code>docling</code> or <code>llm</code></td>
+<td><code>local_model</code> or <code>llm</code></td>
 </tr>
 <tr class="even">
-<td>Complex layout, must work offline</td>
-<td><code>docling</code></td>
+<td>Spanning headers or tightly spaced columns, offline</td>
+<td><code>local_model</code></td>
 </tr>
 <tr class="odd">
 <td>Multi-level / spanning headers</td>
@@ -396,7 +397,7 @@ each table.</p>
 </tr>
 <tr class="even">
 <td>No API key / air-gapped</td>
-<td><code>bbox</code>, tabulapdf, or <code>docling</code></td>
+<td><code>bbox</code>, tabulapdf, or <code>local_model</code></td>
 </tr>
 </tbody>
 </table>
@@ -502,45 +503,44 @@ Suggests).</p>
 a warning.</p>
 <hr />
 </div>
-<div id="docling-ml-layout-engine" class="section level2">
-<h2>docling — ML layout engine</h2>
-<p>Uses <a href="https://ds4sd.github.io/docling/">Docling</a> (IBM
-Research) deep learning models. Detects and extracts tables from scanned
-PDFs and complex multi-column layouts where positional methods fail.
-Runs <strong>fully offline</strong> after a one-time model download
-(~2–3 GB).</p>
-<div id="one-time-setup" class="section level3">
-<h3>One-time setup</h3>
-<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">setup_docling</span>()   <span class="co"># installs Docling into a managed Python virtualenv</span></span>
-<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="co"># Restart R before first use</span></span></code></pre></div>
-</div>
-<div id="usage" class="section level3">
-<h3>Usage</h3>
-<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="co"># Scan for tables using Docling&#39;s ML detection</span></span>
-<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">detect_tables</span>(<span class="at">pages =</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">20</span>, <span class="at">method =</span> <span class="st">&quot;docling&quot;</span>)</span>
-<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a></span>
-<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a><span class="co"># Extract a specific table (by table_index on that page)</span></span>
-<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">select_table_docling</span>(<span class="st">&quot;financials&quot;</span>, <span class="at">page =</span> <span class="dv">10</span>, <span class="at">table_index =</span> <span class="dv">1</span>)</span>
-<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a></span>
-<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a><span class="co"># Release the in-memory document cache when done</span></span>
-<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a><span class="fu">close_docling</span>()</span></code></pre></div>
-<p>Docling caches converted pages in memory, so extracting multiple
-tables from the same page is fast. Call <code>close_docling()</code>
-when the session is complete to free memory.</p>
-</div>
-<div id="docling-vs-llm" class="section level3">
-<h3>Docling vs LLM</h3>
-<p>Both handle scanned PDFs. Choose Docling when:</p>
+<div id="local_model" class="section level2">
+<h2><code>local_model</code></h2>
+<p>A small learned table-structure model (LiteParse with OCRia-nano,
+about 60 MB of ONNX weights) that runs on CPU as a subprocess. It
+predicts the cell grid, so spanning headers and closely spaced numeric
+columns stay separate where <code>bbox</code> merges them (the “10,443
+21,997 3,753” problem). Born-digital pages are read from the PDF text
+layer; scans fall back to OCR.</p>
+<p>On the AIM report’s calf-births table it returned all 216 numeric
+cells correctly in about 1.5 s per page, compared with 21 s for Docling
+and about 42 s for PaddleOCR on the same 4-core machine (neither is
+supported by macrox).</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">setup_local_model</span>()   <span class="co"># once: pip install liteparse + model (about 60 MB)</span></span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">select_table_local_model</span>(<span class="st">&quot;calves&quot;</span>, <span class="at">page =</span> <span class="dv">9</span>)</span>
+<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a><span class="co"># Scan a range of pages (one LiteParse call per page)</span></span>
+<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">detect_tables</span>(<span class="at">pages =</span> <span class="dv">8</span><span class="sc">:</span><span class="dv">12</span>, <span class="at">method =</span> <span class="st">&quot;local_model&quot;</span>)</span></code></pre></div>
+<p>Multi-level headers are joined with <code>.</code>,
+e.g. <code>Calves.born.to.Beef.Bull.Male</code>. No reticulate is
+needed. If you already have <code>lit</code> on your <code>PATH</code>,
+or set <code>options(macrox.lit_path = ...)</code> /
+<code>MACROX_LIT</code>, <code>setup_local_model()</code> is not
+required.</p>
+<div id="local_model-vs-llm" class="section level3">
+<h3>local_model vs LLM</h3>
+<p>Both handle scanned PDFs. Choose <code>local_model</code> when:</p>
 <ul>
 <li>You need <strong>offline / air-gapped</strong> operation</li>
-<li>You process <strong>many pages</strong> (Docling is faster than LLM
-at scale)</li>
-<li>Layout is complex but headers are <strong>single-row</strong></li>
+<li>You process <strong>many pages</strong> (about 1.5 s per page on
+CPU, no per-page cost)</li>
+<li>You want <strong>spanning headers</strong> kept as separate
+levels</li>
 </ul>
 <p>Choose LLM when:</p>
 <ul>
-<li>Headers are <strong>multi-level or spanning</strong> and the schema
-matters</li>
+<li>The schema matters and you want <strong>named, typed output</strong>
+from an irregular layout</li>
 <li>The table occupies an <strong>irregular bounding box</strong></li>
 <li>You already have an LLM provider set up</li>
 </ul>
@@ -551,10 +551,10 @@ matters</li>
 <h2>Fuzzy caption matching</h2>
 <p>Instead of specifying a page number, point macrox at a caption and it
 finds the table for you:</p>
-<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">select_table</span>(<span class="st">&quot;mart_breed&quot;</span>,</span>
-<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a>  <span class="at">label_match  =</span> <span class="st">&quot;Mart Movements by Breed&quot;</span>,</span>
-<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a>  <span class="at">fuzzy_method =</span> <span class="st">&quot;jw&quot;</span>,     <span class="co"># Jaro-Winkler (default), also &quot;lv&quot;, &quot;dl&quot;, &quot;cosine&quot;</span></span>
-<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a>  <span class="at">max_dist     =</span> <span class="fl">0.2</span>)      <span class="co"># maximum acceptable distance (0 = exact, 1 = anything)</span></span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">select_table</span>(<span class="st">&quot;mart_breed&quot;</span>,</span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>  <span class="at">label_match  =</span> <span class="st">&quot;Mart Movements by Breed&quot;</span>,</span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>  <span class="at">fuzzy_method =</span> <span class="st">&quot;jw&quot;</span>,     <span class="co"># Jaro-Winkler (default), also &quot;lv&quot;, &quot;dl&quot;, &quot;cosine&quot;</span></span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>  <span class="at">max_dist     =</span> <span class="fl">0.2</span>)      <span class="co"># maximum acceptable distance (0 = exact, 1 = anything)</span></span></code></pre></div>
 <p>Useful when page numbers shift between report editions. macrox scans
 <code>pdf_text()</code> output for each page, scores each against the
 target caption, and selects the best match within
@@ -566,15 +566,15 @@ target caption, and selects the best match within
 <p>When the same table continues across several consecutive pages,
 <code>stack_pages()</code> extracts from each page and row-binds the
 results.</p>
-<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">stack_pages</span>(<span class="st">&quot;breed_all&quot;</span>, <span class="at">pages =</span> <span class="dv">10</span><span class="sc">:</span><span class="dv">14</span>,</span>
-<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a>  <span class="at">area   =</span> <span class="fu">c</span>(<span class="at">top =</span> <span class="dv">80</span>, <span class="at">left =</span> <span class="dv">30</span>, <span class="at">bottom =</span> <span class="dv">700</span>, <span class="at">right =</span> <span class="dv">550</span>),</span>
-<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">&quot;bbox&quot;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">stack_pages</span>(<span class="st">&quot;breed_all&quot;</span>, <span class="at">pages =</span> <span class="dv">10</span><span class="sc">:</span><span class="dv">14</span>,</span>
+<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a>  <span class="at">area   =</span> <span class="fu">c</span>(<span class="at">top =</span> <span class="dv">80</span>, <span class="at">left =</span> <span class="dv">30</span>, <span class="at">bottom =</span> <span class="dv">700</span>, <span class="at">right =</span> <span class="dv">550</span>),</span>
+<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">&quot;bbox&quot;</span>)</span></code></pre></div>
 <p>By default, <code>header_match = TRUE</code> — rows on pages 2+ that
 look like the header row (matching column names) are discarded
 automatically. Turn this off if the table has no repeated header:</p>
-<div class="sourceCode" id="cb10"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">stack_pages</span>(<span class="st">&quot;breed_all&quot;</span>, <span class="at">pages =</span> <span class="dv">10</span><span class="sc">:</span><span class="dv">14</span>,</span>
-<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a>  <span class="at">method       =</span> <span class="st">&quot;bbox&quot;</span>,</span>
-<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a>  <span class="at">header_match =</span> <span class="cn">FALSE</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">stack_pages</span>(<span class="st">&quot;breed_all&quot;</span>, <span class="at">pages =</span> <span class="dv">10</span><span class="sc">:</span><span class="dv">14</span>,</span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a>  <span class="at">method       =</span> <span class="st">&quot;bbox&quot;</span>,</span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a>  <span class="at">header_match =</span> <span class="cn">FALSE</span>)</span></code></pre></div>
 <p>For multi-page tables with complex or irregular headers, use the LLM
 method — see the <a href="llm-integration.html">LLM Integration</a>
 vignette.</p>
@@ -583,11 +583,11 @@ vignette.</p>
 <div id="preview-and-inspect" class="section level2">
 <h2>Preview and inspect</h2>
 <p>After any extraction:</p>
-<div class="sourceCode" id="cb11"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">preview</span>(<span class="st">&quot;monthly&quot;</span>)          <span class="co"># head(6) with column names</span></span>
-<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">preview_all</span>()               <span class="co"># all tables, column stats, totals</span></span></code></pre></div>
+<div class="sourceCode" id="cb10"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">preview</span>(<span class="st">&quot;monthly&quot;</span>)          <span class="co"># head(6) with column names</span></span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">preview_all</span>()               <span class="co"># all tables, column stats, totals</span></span></code></pre></div>
 <p>Use <code>view_in_pdf()</code> to highlight a step’s bounding box on
 the PDF page:</p>
-<div class="sourceCode" id="cb12"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">view_in_pdf</span>(<span class="at">step =</span> <span class="dv">1</span>)       <span class="co"># step index from show_steps()</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">view_in_pdf</span>(<span class="at">step =</span> <span class="dv">1</span>)       <span class="co"># step index from show_steps()</span></span></code></pre></div>
 </div>
 
 

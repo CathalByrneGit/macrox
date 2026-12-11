@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<meta name="generator" content="litedown 1.0.29">
+<title>Extract a single metadata field from a PDF</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.16.14/css/default.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.16.14/css/article.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.16.14/css/copy-button.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.16.14/css/heading-anchor.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.16.14/css/pages.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.16.14/css/site.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.16.14/css/prism-xcode.min.css">
+<meta name="function-index" content="../function-index.json">
+</head>
+<body>
+<nav class="site-nav"><p><a href="../index.html" class="brand">macrox</a> <small class="version">v0.1.0</small>
+<a href="../articles.html">Articles</a>
+<a href="../manual.html">Manual</a>
+<a href="../news.html">News</a>
+<a href="../playground/">Playground</a>
+<span class="pagesjs-toggle"></span>
+<a href="https://github.com/cathalbyrnegit/macrox/" title="GitHub repository"><img src="https://cdn.jsdelivr.net/npm/@primer/octicons@19/build/svg/mark-github-24.svg" alt="GitHub" class="no-invert" /></a></p></nav>
+<header class="frontmatter">
+<div class="title"><h1>Extract a single metadata field from a PDF</h1></div>
+
+
+
+</header>
+<main>
+<article class="">
+<nav id="TOC" class="side side-left">
+<ul>
+<li><a href="#sec:description">Description</a></li>
+<li><a href="#sec:usage">Usage</a></li>
+<li><a href="#sec:arguments">Arguments</a></li>
+<li><a href="#sec:value">Value</a></li>
+<li><a href="#sec:examples">Examples</a></li>
+</ul>
+</nav>
+<h2 id="sec:description" class="unnumbered">Description</h2>
+<p>Extracts a single structured value from a PDF using either an LLM or a
+local GLiNER2 model.  Results are stored in <code>sess$items[[label]]</code> and
+recorded as a step.
+</p>
+<h2 id="sec:usage" class="unnumbered">Usage</h2>
+<pre><code class="language-r">select_item(
+  sess,
+  label,
+  prompt,
+  cast = NULL,
+  page = NULL,
+  area = NULL,
+  backend = c("llm", "gliner"),
+  chat = NULL,
+  provider = getOption("macrox.llm.provider", "anthropic"),
+  model = getOption("macrox.llm.model", NULL),
+  base_url = NULL,
+  dpi = 120L,
+  gliner_model = "fastino/gliner2-base-v1",
+  all_matches = FALSE
+)</code></pre>
+<h2 id="sec:arguments" class="unnumbered">Arguments</h2>
+<table class="desc-table" role = "presentation">
+<tr><td><code>sess</code></td>
+<td>
+<p>A <code>macrox_session</code> object.</p>
+</td></tr>
+<tr><td><code>label</code></td>
+<td>
+<p>Character label for the item (e.g. <code>"invoice_number"</code>).</p>
+</td></tr>
+<tr><td><code>prompt</code></td>
+<td>
+<p>Description of the field to extract.  For the LLM backend
+this is the full instruction; for GLiNER it is the field description
+passed alongside <code>label</code> as the entity type.</p>
+</td></tr>
+<tr><td><code>cast</code></td>
+<td>
+<p>Optional type to cast the returned string to: <code>"character"</code>
+(default), <code>"numeric"</code>, <code>"integer"</code>, or <code>"date:&lt;fmt&gt;"</code> e.g.
+<code>"date:%d/%m/%Y"</code>.</p>
+</td></tr>
+<tr><td><code>page</code></td>
+<td>
+<p>Page number.  For <code>backend = "llm"</code>, <code>NULL</code> sends all page text
+and a non-NULL value renders an image.  For <code>backend = "gliner"</code>, <code>NULL</code>
+uses all pages' text and a non-NULL value uses only that page's text
+(no image rendering).</p>
+</td></tr>
+<tr><td><code>area</code></td>
+<td>
+<p>Named <code>c(top, left, bottom, right)</code> in PDF points.  Only used
+when <code>backend = "llm"</code> and <code>page</code> is non-NULL.</p>
+</td></tr>
+<tr><td><code>backend</code></td>
+<td>
+<p>Extraction backend: <code>"llm"</code> (default, requires ellmer) or
+<code>"gliner"</code> (local GLiNER2 model, requires reticulate + gliner2 Python
+package installed via <code><a href="setup-gliner.html">setup_gliner()</a></code>).</p>
+</td></tr>
+<tr><td><code>chat</code></td>
+<td>
+<p>An existing <code>ellmer</code> Chat object.  Only used when
+<code>backend = "llm"</code>.  See <code><a href="select-table-llm.html">select_table_llm()</a></code>.</p>
+</td></tr>
+<tr><td><code>provider</code></td>
+<td>
+<p>LLM provider (default <code>"anthropic"</code>).  Only used when
+<code>backend = "llm"</code> and <code>chat</code> is <code>NULL</code>.</p>
+</td></tr>
+<tr><td><code>model</code></td>
+<td>
+<p>Model name.  Only used when <code>backend = "llm"</code>.</p>
+</td></tr>
+<tr><td><code>base_url</code></td>
+<td>
+<p>Base URL for <code>"openai_compatible"</code> providers.</p>
+</td></tr>
+<tr><td><code>dpi</code></td>
+<td>
+<p>Render resolution when <code>backend = "llm"</code> and <code>page</code> is set
+(default 120).</p>
+</td></tr>
+<tr><td><code>gliner_model</code></td>
+<td>
+<p>GLiNER2 model name (HuggingFace repo).  Only used when
+<code>backend = "gliner"</code>.  Default <code>"fastino/gliner2-base-v1"</code> (205M
+params); use <code>"fastino/gliner2-large-v1"</code> for higher accuracy.</p>
+</td></tr>
+<tr><td><code>all_matches</code></td>
+<td>
+<p>Logical; only used when <code>backend = "gliner"</code>.  If <code>TRUE</code>,
+return every occurrence of the entity found in the text as a character
+vector instead of just the first match.  Default <code>FALSE</code>.</p>
+</td></tr>
+</table>
+<h2 id="sec:value" class="unnumbered">Value</h2>
+<p><code>sess</code> invisibly (step is recorded).
+</p>
+<h2 id="sec:examples" class="unnumbered">Examples</h2>
+<pre><code class="language-r fade"># LLM backend (default)
+sess |&gt; select_item(&quot;invoice_number&quot;,
+  prompt = &quot;Extract the invoice ID or reference number.&quot;)
+
+# GLiNER backend — local, no API key needed
+setup_gliner()
+sess |&gt; select_item(&quot;invoice_number&quot;,
+  prompt  = &quot;Invoice ID or reference number&quot;,
+  backend = &quot;gliner&quot;)
+
+# GLiNER on a specific page
+sess |&gt; select_item(&quot;total_amount&quot;,
+  prompt  = &quot;Grand total amount payable&quot;,
+  page    = 1L,
+  cast    = &quot;numeric&quot;,
+  backend = &quot;gliner&quot;)
+</code></pre>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.16.14/css/manual.min.css">
+
+</article>
+</main>
+<footer><div class="flex-col">
+<p>Developed by First Last</p>
+<p>Site built with <a href="https://github.com/yihui/litedown">litedown</a> v1.0.29</p>
+</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.16.14/js/sidenotes.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.16.14/js/toc-highlight.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.16.14/js/copy-button.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.16.14/js/heading-anchor.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.16.14/js/pages.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.16.14/js/nav-highlight.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.16.14/js/prism-lite.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.16.14/js/link-functions.min.js" defer></script>
+</body>
+</html>
