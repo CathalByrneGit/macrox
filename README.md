@@ -61,7 +61,7 @@ mx_replay("report_2025.pdf", macro = "my_report")
 
 ---
 
-## Six extraction engines
+## Five extraction engines
 
 | Engine | Best for |
 |---|---|
