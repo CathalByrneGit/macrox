@@ -85,9 +85,10 @@ test_that("select_table_local_model() records a replayable step", {
   expect_equal(nrow(sess$tables$t), 2L)
 })
 
-test_that("Docling entry points warn once about deprecation", {
-  env <- macrox:::.macrox_docling_env
-  assign("deprecation_warned", FALSE, envir = env)
-  expect_warning(macrox:::.docling_deprecated(), "deprecated")
-  expect_no_warning(macrox:::.docling_deprecated())
+test_that("replaying a legacy select_table_docling step explains the removal", {
+  sess <- make_sess()
+  expect_error(
+    macrox:::.dispatch_step(sess, list(step = "select_table_docling", label = "t", page = 1)),
+    "select_table_local_model"
+  )
 })

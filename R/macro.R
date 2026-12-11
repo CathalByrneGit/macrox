@@ -356,12 +356,10 @@ mx_replay_batch <- function(files, macro, macro_path = ".", params = list(),
       table_index = step$table_index %||% 1L
     ),
 
-    select_table_docling = select_table_docling(
-      sess,
-      label       = step$label,
-      page        = step$page,
-      table_index = step$table_index %||% 1L
-    ),
+    select_table_docling = cli::cli_abort(c(
+      "This macro uses {.val select_table_docling}, and the Docling engine has been removed.",
+      "i" = "Re-record the step with {.fn select_table_local_model}, or edit the macro's YAML: change {.code step: select_table_docling} to {.code step: select_table_local_model}."
+    )),
 
     select_table_local_model = select_table_local_model(
       sess,

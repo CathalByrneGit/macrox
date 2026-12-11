@@ -96,12 +96,12 @@ macrox_ui <- function(id, title = "PDF \u00b7 Table Extractor", height = "600px"
             shiny::numericInput(ns("llm_header_rows"), "Header rows", value = 1, min = 1)
           ),
 
-          bslib::nav_panel("Docling",
-            shiny::numericInput(ns("docling_page"),         "Page",         value = 1, min = 1),
-            shiny::numericInput(ns("docling_table_index"),  "Table index",  value = 1, min = 1),
+          bslib::nav_panel("Local model",
+            shiny::numericInput(ns("local_model_page"),        "Page",        value = 1, min = 1),
+            shiny::numericInput(ns("local_model_table_index"), "Table index", value = 1, min = 1),
             shiny::tags$small(class = "text-muted",
-              "Requires reticulate + Python. Run ",
-              shiny::tags$code("macrox::setup_docling()"), " to install dependencies.")
+              "Small CPU table model (LiteParse). Run ",
+              shiny::tags$code("macrox::setup_local_model()"), " once to install it.")
           )
         ),
 
@@ -425,20 +425,18 @@ macrox_server <- function(id) {
           rv$active_area     <- NULL
           shiny::updateNumericInput(session, "viewer_page", value = page)
           return(invisible("ok"))
-        } else if (tab == "Docling") {
-          if (!requireNamespace("reticulate", quietly = TRUE))
-            stop("Install reticulate and run macrox::setup_docling() first.")
-          page    <- as.integer(input$docling_page %||% 1L)
-          tbl_idx <- as.integer(input$docling_table_index %||% 1L)
+        } else if (tab == "Local model") {
+          page    <- as.integer(input$local_model_page %||% 1L)
+          tbl_idx <- as.integer(input$local_model_table_index %||% 1L)
           tmp <- new.env(parent = emptyenv())
           tmp$path <- rv$pdf_path; tmp$tables <- list(); tmp$steps <- list()
           tmp$.replaying <- TRUE; class(tmp) <- "macrox_session"
-          select_table_docling(tmp, label = label, page = page, table_index = tbl_idx)
+          select_table_local_model(tmp, label = label, page = page, table_index = tbl_idx)
           df <- tmp$tables[[label]]
-          if (is.null(df) || nrow(df) == 0) stop("Docling returned no data.")
+          if (is.null(df) || nrow(df) == 0) stop("local_model returned no data.")
           new_step_docling <- list(
-            step        = "select_table_docling", label = label,
-            page        = page, table_index = tbl_idx)
+            step        = "select_table_local_model", label = label,
+            page        = page, table_index = tbl_idx, ocr = "auto")
           rv$tables[[label]] <- df
           rv$steps           <- .module_record(rv$steps, new_step_docling, session)
           rv$active_label    <- label

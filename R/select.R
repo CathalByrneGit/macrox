@@ -42,7 +42,7 @@ select_table <- function(sess, label,
   if (isTRUE(sess$from_image)) {
     cli::cli_abort(c(
       "{.fn select_table} does not support image-derived sessions.",
-      "i" = "Use {.fn select_table_llm} or {.fn select_table_docling} instead."
+      "i" = "Use {.fn select_table_llm} or {.fn select_table_local_model} instead."
     ))
   }
 

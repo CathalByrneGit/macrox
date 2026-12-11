@@ -7,7 +7,7 @@
 detect_tables(
   sess,
   pages = NULL,
-  method = c("lattice", "stream", "local_model", "docling"),
+  method = c("lattice", "stream", "local_model"),
   min_rows = 1L,
   max_header_chars = 40L
 )
@@ -19,16 +19,14 @@ detect_tables(
 
 \item{method}{Extraction method: \code{"lattice"} (default), \code{"stream"},
 \code{"local_model"} (small CPU table-structure model, see
-\code{\link[=select_table_local_model]{select_table_local_model()}}; one LiteParse call per page), or the
-deprecated \code{"docling"}.}
+\code{\link[=select_table_local_model]{select_table_local_model()}}; one LiteParse call per page).}
 
 \item{min_rows}{Minimum number of data rows a table must have to be shown
 and stored. Default \code{1}. Set to \code{0} to see everything.}
 
 \item{max_header_chars}{Maximum character length allowed for the first
 column name before the table is flagged as a likely chart/figure and
-skipped. Default \code{40}. Set to \code{Inf} to disable. (Lattice/stream only —
-Docling's layout model distinguishes charts from tables natively.)}
+skipped. Default \code{40}. Set to \code{Inf} to disable. (Lattice/stream only.)}
 }
 \value{
 \code{sess} invisibly (not recorded).
@@ -40,7 +38,5 @@ This function is NOT recorded in the macro — it is for exploration only.
 \details{
 Results are stored in \code{sess$detect} as a list of
 \code{list(page, index, df)} entries that can be passed directly to
-\code{\link[=select_table]{select_table()}} via \code{table_index}. When \code{method = "docling"}, pages are
-converted in a single pass and the results are cached so that subsequent
-\code{\link[=select_table_docling]{select_table_docling()}} calls on those pages run instantly.
+\code{\link[=select_table]{select_table()}} via \code{table_index}.
 }

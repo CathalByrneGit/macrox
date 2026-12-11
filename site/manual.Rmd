@@ -18,7 +18,7 @@ h2 {
 [detect_tables()](#sec:man-detect_tables), [detect_tables_quietly()](#sec:man-detect_tables_quietly), [locate_area()](#sec:man-locate_area)
 
 **Table extraction** — Pull tables out of PDF pages.  
-[select_table()](#sec:man-select_table), [select_table_docling()](#sec:man-select_table_docling), [select_table_llm()](#sec:man-select_table_llm), [select_table_local_model()](#sec:man-select_table_local_model), [stack_pages()](#sec:man-stack_pages), [stack_tables()](#sec:man-stack_tables), [merge_tables()](#sec:man-merge_tables), [pdf_table()](#sec:man-pdf_table)
+[select_table()](#sec:man-select_table), [select_table_llm()](#sec:man-select_table_llm), [select_table_local_model()](#sec:man-select_table_local_model), [stack_pages()](#sec:man-stack_pages), [stack_tables()](#sec:man-stack_tables), [merge_tables()](#sec:man-merge_tables), [pdf_table()](#sec:man-pdf_table)
 
 **Metadata extraction** — Extract individual fields and structured records.  
 [select_item()](#sec:man-select_item), [select_items_batch()](#sec:man-select_items_batch), [select_struct()](#sec:man-select_struct), [struct_to_df()](#sec:man-struct_to_df), [show_items()](#sec:man-show_items), [update_item()](#sec:man-update_item), [update_llm_schema()](#sec:man-update_llm_schema), [suggest_schema()](#sec:man-suggest_schema)
@@ -51,7 +51,7 @@ h2 {
 [mx_app()](#sec:man-mx_app), [macrox_ui()](#sec:man-macrox_ui), [macrox_server()](#sec:man-macrox_server)
 
 **Python backends** — Set up optional ML and NLP engines.  
-[setup_docling()](#sec:man-setup_docling), [setup_local_model()](#sec:man-setup_local_model), [close_docling()](#sec:man-close_docling), [setup_gliner()](#sec:man-setup_gliner), [close_gliner()](#sec:man-close_gliner)
+[setup_local_model()](#sec:man-setup_local_model), [setup_gliner()](#sec:man-setup_gliner), [close_gliner()](#sec:man-close_gliner)
 
 ## Full manual {-}
 

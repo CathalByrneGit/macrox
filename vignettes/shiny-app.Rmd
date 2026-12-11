@@ -82,7 +82,7 @@ The **method** controls *how* the table is read:
 | `lattice` | Clean tables with visible grid lines (needs Java, through tabulapdf). |
 | `stream` | Tables aligned with spaces rather than lines (tabulapdf). |
 | `llm` | Complex or scanned layouts, using an LLM that reads an image of the page. Needs an API key. |
-| `docling` | An offline ML layout model for scanned or complex pages. Run `setup_docling()` once first. |
+| `local_model` | A small offline table-structure model for spanning headers, tight columns and scans. Run `setup_local_model()` once first. |
 
 For this page, `bbox` with four header rows works well. A notification confirms what was read, and a preview appears under the **Extract** button.
 

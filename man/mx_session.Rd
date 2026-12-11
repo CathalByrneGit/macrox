@@ -9,8 +9,8 @@ mx_session(path = NULL)
 \arguments{
 \item{path}{Path to a PDF file, or an image file (PNG, JPG, TIFF, BMP, GIF,
 WEBP). Image files are automatically converted to PDF; only
-\code{\link[=select_table_llm]{select_table_llm()}}, \code{\link[=select_table_local_model]{select_table_local_model()}} and
-\code{\link[=select_table_docling]{select_table_docling()}} work on the resulting session.}
+\code{\link[=select_table_llm]{select_table_llm()}} and \code{\link[=select_table_local_model]{select_table_local_model()}} work on the resulting
+session.}
 }
 \value{
 An invisible \code{macrox_session} environment.
