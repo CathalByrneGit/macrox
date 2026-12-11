@@ -14,6 +14,20 @@
   `method = "local_model"`.
 * Macros record and replay `select_table_local_model` steps.
 
+## Shiny app
+
+* Extract tab with `local_model`: tables are detected on each page you visit
+  (cached per page) and shown as cards, with numbered dashed boxes drawn on the
+  page image for born-digital pages. **Use** sends a table to the Index tab and
+  **Area** copies its position into the Box tab.
+* "Scan whole document" runs LiteParse as background processes (three at a time)
+  with a progress bar, a Cancel link and clickable page chips for the pages that
+  have tables. The app stays responsive while it runs. On Windows it falls back
+  to one blocking page at a time.
+* Fixed: the whole Extract panel re-rendered on every page change, resetting the
+  method, label and other inputs to their defaults. They now persist.
+* The extraction preview scrolls with a sticky header instead of paging.
+
 ## Removed
 
 * The Docling engine is removed: `select_table_docling()`, `setup_docling()`

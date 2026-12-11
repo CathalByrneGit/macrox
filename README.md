@@ -67,7 +67,7 @@ mx_replay("report_2025.pdf", macro = "my_report")
 |---|---|
 | `bbox` | Messy PDFs, charts on same page, no Java needed |
 | `lattice` / `stream` | Clean PDFs with grid lines or aligned columns (needs Java) |
-| `local_model` | Spanning headers and tightly spaced columns; small CPU-only ML model (about 60 MB, about 1.5 s/page) |
+| `local_model` | Spanning headers and tightly spaced columns; small CPU-only ML model (about 60 MB, about 1.5 s/page). The app can detect and outline tables on each page and scan a whole document in the background |
 | `llm` | Multi-level headers, irregular layouts, any provider via ellmer |
 
 ---

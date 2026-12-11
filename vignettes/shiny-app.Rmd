@@ -84,6 +84,21 @@ The **method** controls *how* the table is read:
 | `llm` | Complex or scanned layouts, using an LLM that reads an image of the page. Needs an API key. |
 | `local_model` | A small offline table-structure model for spanning headers, tight columns and scans. Run `setup_local_model()` once first. |
 
+### Let the model find the tables
+
+With the `local_model` method selected, macrox can find tables for you instead of asking you to draw a box.
+
+```{r shot-local-model, echo = FALSE, eval = TRUE, fig.alt = "The Extract tab on page 9 with local_model selected. A dashed amber box numbered 1 outlines the calf births table on the page. Beside it, a card reads Table 1, 27 by 9, with Area and Use buttons, and below it a progress bar and page chips p.9, p.10, p.12 show a scan of the whole document."}
+shot("app-local-model.png")
+```
+
+- **Detect on page change.** With *Detect tables when I change page* ticked (the default), macrox runs the model on each page you visit and lists what it found as cards. Each result is remembered, so returning to a page is instant.
+- **Boxes on the page.** Every detected table is outlined and numbered on the page image, matching its card. The position comes from the PDF's text layer, so scanned pages still get cards but no box.
+- **Use** copies the page and table number into the Index tab. **Area** copies the table's position into the Box tab, so `bbox`, `lattice` or `stream` can re-extract exactly that region.
+- **Scan whole document** checks every page in the background, three at a time, and keeps the app usable while it runs. A 64-page report takes about 25 seconds on four cores. Pages with tables appear as chips (`p.9`, `p.12`, ...); click one to jump there. Use **Cancel** to stop early.
+
+The Preview under the **Extract** button scrolls instead of paging, with the column names kept in view, and the method, label and other fields stay as you set them after an extraction.
+
 For this page, `bbox` with four header rows works well. A notification confirms what was read, and a preview appears under the **Extract** button.
 
 ```{r shot-extracted, echo = FALSE, eval = TRUE, fig.alt = "After extraction, a notification says Extracted calf_county: 28 by 8, and the PDF page shows the Calf Births by County, Gender and Sire Type table."}

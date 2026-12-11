@@ -125,7 +125,7 @@ select_table_local_model <- function(sess, label, page, table_index = 1L,
 # --------------------------------------------------------------------------- #
 
 # Run LiteParse on one page and return a list of data frames (one per table).
-.lm_page_tables <- function(path, page, ocr = "auto") {
+.lm_page_tables <- function(path, page, ocr = "auto", bbox = FALSE) {
   lit <- .lm_find_lit()
   if (is.null(lit)) {
     cli::cli_abort(c(
@@ -135,12 +135,117 @@ select_table_local_model <- function(sess, label, page, table_index = 1L,
   }
   out <- tempfile(fileext = ".md")
   on.exit(unlink(out), add = TRUE)
+  .lm_run(lit, .lm_args(path, page, out, ocr), paste0("LiteParse on page ", page))
+  .lm_tables_from_md(out, path, page, bbox)
+}
+
+.lm_args <- function(path, page, out, ocr = "auto") {
   args <- c("parse", shQuote(path), "--target-pages", as.integer(page),
             "--format", "markdown", "-o", shQuote(out), "-q")
   if (identical(ocr, "off")) args <- c(args, "--no-ocr")
-  .lm_run(lit, args, paste0("LiteParse on page ", page))
+  args
+}
+
+# Read the markdown LiteParse wrote and turn its HTML tables into data frames.
+.lm_tables_from_md <- function(out, path, page, bbox = FALSE) {
   md <- paste(readLines(out, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-  lapply(.lm_html_tables(md), .html_table_to_df)
+  tbls <- lapply(.lm_html_tables(md), .html_table_to_df)
+  if (isTRUE(bbox)) {
+    tbls <- lapply(tbls, function(df) {
+      attr(df, "mx_bbox") <- .lm_table_bbox(df, path, page)
+      df
+    })
+  }
+  tbls
+}
+
+# Background jobs, used by the app's "Scan whole document" so R is never
+# blocked while LiteParse runs. A job is a `lit parse` process started with
+# wait = FALSE; a small shell wrapper writes its exit status to a file that
+# is polled. Needs `sh`, so not available on Windows (the app falls back to
+# one blocking page at a time there).
+.lm_async_ok <- function() .Platform$OS.type != "windows" && nzchar(Sys.which("sh"))
+
+.lm_start_job <- function(path, page, ocr = "auto") {
+  lit <- .lm_find_lit()
+  if (is.null(lit)) cli::cli_abort("Could not find the {.code lit} command.")
+  out <- tempfile(fileext = ".md")
+  rc  <- paste0(out, ".rc")
+  script <- tempfile(fileext = ".sh")
+  writeLines(c(
+    paste(c(shQuote(lit), .lm_args(path, page, out, ocr)), collapse = " "),
+    paste("echo $? >", shQuote(rc))
+  ), script)
+  system2("sh", shQuote(script), wait = FALSE, stdout = FALSE, stderr = FALSE)
+  list(path = path, page = as.integer(page), out = out, rc = rc, script = script)
+}
+
+.lm_job_done <- function(job) file.exists(job$rc)
+
+# Tables for a finished job (with positions); removes its temp files.
+.lm_job_result <- function(job, bbox = TRUE) {
+  on.exit(unlink(c(job$out, job$rc, job$script)), add = TRUE)
+  status <- suppressWarnings(as.integer(readLines(job$rc, warn = FALSE)[1]))
+  if (!identical(status, 0L)) {
+    cli::cli_abort("LiteParse failed on page {job$page} (exit status {status}).")
+  }
+  .lm_tables_from_md(job$out, job$path, job$page, bbox)
+}
+
+# Word positions per PDF, cached for the session so scanning a whole
+# document parses the text layer once. Cleared when the file's mtime changes.
+.lm_cache <- new.env(parent = emptyenv())
+
+.lm_words <- function(path) {
+  key   <- paste(normalizePath(path, mustWork = FALSE), file.mtime(path))
+  if (!identical(.lm_cache$key, key)) {
+    .lm_cache$words <- tryCatch(pdftools::pdf_data(path), error = function(e) NULL)
+    .lm_cache$key   <- key
+  }
+  .lm_cache$words
+}
+
+# Approximate position of a detected table on its page, in PDF points
+# (origin top-left, same convention as `area`). It is the box around the
+# text-layer words whose text equals a cell of the table, with outliers
+# trimmed and the header words above them added. Returns NULL for pages with
+# no text layer (scans) or when too few cells can be matched, in which case
+# no overlay is shown.
+.lm_table_bbox <- function(df, path, page) {
+  pages <- .lm_words(path)
+  if (is.null(pages) || page > length(pages)) return(NULL)
+  w <- pages[[page]]
+  if (!is.data.frame(w) || nrow(w) == 0L) return(NULL)
+
+  cells <- unique(trimws(unlist(df, use.names = FALSE)))
+  cells <- cells[nzchar(cells)]
+  hit <- w[w$text %in% cells, , drop = FALSE]
+  if (nrow(hit) < 4L) return(NULL)
+
+  trim <- function(v) {
+    q <- stats::quantile(v, c(0.25, 0.75), names = FALSE)
+    iqr <- diff(q)
+    v >= q[1] - 1.5 * iqr & v <= q[2] + 1.5 * iqr
+  }
+  # table rows are lines with several matched cells; isolated matches
+  # (page numbers, chart labels, a number repeated in the prose) are dropped
+  line <- round(hit$y / 2)
+  hit  <- hit[stats::ave(line, line, FUN = length) >= 3L, , drop = FALSE]
+  if (nrow(hit) < 4L) return(NULL)
+  hit  <- hit[trim(hit$y + hit$height / 2), , drop = FALSE]
+  if (nrow(hit) < 4L) return(NULL)
+
+  left   <- min(hit$x);              right  <- max(hit$x + hit$width)
+  top    <- min(hit$y);              bottom <- max(hit$y + hit$height)
+
+  # header words sit just above the first matched row
+  htok <- unique(unlist(strsplit(names(df), "[. ]+")))
+  htok <- htok[nzchar(htok)]
+  hdr  <- w[w$text %in% htok & w$y < top & w$y > top - 90 &
+              w$x + w$width >= left - 5 & w$x <= right + 5, , drop = FALSE]
+  if (nrow(hdr) > 0L) top <- min(top, hdr$y)
+
+  c(top = top - 2, left = left - 2, bottom = bottom + 2, right = right + 2)
 }
 
 .lm_venv_dir <- function() {

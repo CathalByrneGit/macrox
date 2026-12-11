@@ -37,7 +37,7 @@ detect_tables <- function(sess, pages = NULL,
   if (method == "local_model") {
     for (pg in pages) {
       tbls <- tryCatch(
-        .lm_page_tables(sess$path, pg),
+        .lm_page_tables(sess$path, pg, bbox = TRUE),
         error = function(e) {
           cli::cli_warn("Page {pg}: local_model failed \u2014 {conditionMessage(e)}")
           list()
@@ -140,7 +140,7 @@ detect_tables_quietly <- function(path, pages = NULL,
 
   if (method == "local_model") {
     for (pg in pages) {
-      tbls <- tryCatch(.lm_page_tables(path, pg), error = function(e) list())
+      tbls <- tryCatch(.lm_page_tables(path, pg, bbox = TRUE), error = function(e) list())
       keep <- Filter(function(df) nrow(df) >= min_rows, tbls)
       if (length(keep) > 0L) out[[as.character(pg)]] <- keep
     }

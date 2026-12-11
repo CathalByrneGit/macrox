@@ -100,7 +100,7 @@ locate_area <- function(sess, page = 1) {
 #  .annotate_page() — internal                                                 #
 # --------------------------------------------------------------------------- #
 
-.annotate_page <- function(page_raw, area, pdf_path, page, dpi) {
+.annotate_page <- function(page_raw, area, pdf_path, page, dpi, boxes = NULL) {
   if (!requireNamespace("magick", quietly = TRUE)) {
     cli::cli_warn("Install {.pkg magick} for bounding box highlights.")
     # Return raw bytes as-is
@@ -109,7 +109,7 @@ locate_area <- function(sess, page = 1) {
 
   img <- magick::image_read(page_raw)
 
-  if (!is.null(area)) {
+  if (!is.null(area) || length(boxes) > 0L) {
     # Get page dimensions in PDF points
     pg_size <- tryCatch(
       pdftools::pdf_pagesize(pdf_path)[page, ],
@@ -126,15 +126,32 @@ locate_area <- function(sess, page = 1) {
       sx <- img_w / pts_w
       sy <- img_h / pts_h
 
-      # area = c(top, left, bottom, right) in pts, origin top-left
-      px_top    <- area[["top"]]    * sy
-      px_left   <- area[["left"]]   * sx
-      px_bottom <- area[["bottom"]] * sy
-      px_right  <- area[["right"]]  * sx
-
       img <- magick::image_draw(img)
-      graphics::rect(px_left, px_top, px_right, px_bottom,
-                     border = "#0ea5e9", col = "#0ea5e920", lwd = 2)
+
+      # Detected tables: dashed amber boxes numbered like the result cards.
+      # Each box is list(index, bbox = c(top, left, bottom, right)) in points.
+      for (b in boxes) {
+        bb <- b$bbox
+        # white halo under the dashed amber line keeps it visible on any colour
+        graphics::rect(bb[["left"]] * sx, bb[["top"]] * sy,
+                       bb[["right"]] * sx, bb[["bottom"]] * sy,
+                       border = "#ffffff", col = "#c47c0012", lwd = 8)
+        graphics::rect(bb[["left"]] * sx, bb[["top"]] * sy,
+                       bb[["right"]] * sx, bb[["bottom"]] * sy,
+                       border = "#b45309", col = NA, lwd = 4, lty = 2)
+        graphics::rect(bb[["left"]] * sx - 4, bb[["top"]] * sy - 34,
+                       bb[["left"]] * sx + 40, bb[["top"]] * sy - 2,
+                       border = "#ffffff", col = "#b45309", lwd = 2)
+        graphics::text(bb[["left"]] * sx + 18, bb[["top"]] * sy - 18,
+                       labels = b$index, col = "white", cex = 2.2, font = 2)
+      }
+
+      if (!is.null(area)) {
+        # area = c(top, left, bottom, right) in pts, origin top-left
+        graphics::rect(area[["left"]] * sx, area[["top"]] * sy,
+                       area[["right"]] * sx, area[["bottom"]] * sy,
+                       border = "#0ea5e9", col = "#0ea5e920", lwd = 2)
+      }
       grDevices::dev.off()
     }
   }

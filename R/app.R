@@ -686,11 +686,21 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     page_text       = NULL,
     validations     = list(), # stores validate_table() results keyed by label
     scan_results    = NULL,   # detect_tables_quietly() output for the Index Scan button
+    detect_cache    = list(), # local_model detections keyed by page, so each page runs once
+    doc_total       = 0L,     # pages queued by "Scan whole document"
+    doc_done        = 0L,     # pages finished so far
+    doc_wake        = 0L,     # bumped to start the scan loop
     edit_item_label = NULL,   # label of the item currently being edited
     undo_stacks     = list(), # per-label list of df snapshots (last 5 before transforms)
     table_meta      = list(), # per-label list(page, area) stored at extraction time
     step_detail_idx = NULL    # index of the step badge the user clicked
   )
+
+  # Page queue for "Scan whole document". Plain environment on purpose: the
+  # loop must not invalidate itself, or it would starve other inputs.
+  dq <- new.env(parent = emptyenv())
+  dq$pages <- integer(0)   # pages still to start
+  dq$jobs  <- list()       # running background `lit` processes
 
   # ── Dark mode ─────────────────────────────────────────────────────────────
   rv_dark <- shiny::reactiveVal(FALSE)
@@ -763,6 +773,8 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     rv$viewer_page <- 1L
     rv$active_area <- NULL
     rv$page_text   <- NULL
+    rv$detect_cache <- list(); rv$scan_results <- NULL
+    dq$pages <- integer(0); dq$jobs <- list(); rv$doc_total <- 0L; rv$doc_done <- 0L
     shiny::updateNumericInput(session, "viewer_page", max = rv$n_pages, value = 1)
 
     # Serve the file's own directory — no file copy needed
@@ -848,12 +860,15 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
       # Left: PDF with brush
       bslib::card(
         bslib::card_header(
-          shiny::icon("file-pdf"), " PDF \u2014 page ", rv$viewer_page,
+          shiny::icon("file-pdf"), " PDF \u2014 page ", shiny::textOutput("ep_page_label", inline = TRUE),
           shiny::div(
             class = "ms-auto d-flex align-items-center gap-1",
             shiny::actionButton("ep_prev", "<", class = "btn-sm btn-outline-secondary"),
-            shiny::numericInput("ep_page", NULL, value = rv$viewer_page,
-                                min = 1, max = rv$n_pages, width = "65px"),
+            # isolate(): reading rv here would re-render the whole panel (and reset
+            # every input in it) on each page change. ep_page is kept in sync by
+            # updateNumericInput() in the navigation observers.
+            shiny::numericInput("ep_page", NULL, value = shiny::isolate(rv$viewer_page),
+                                min = 1, max = shiny::isolate(rv$n_pages), width = "65px"),
             shiny::actionButton("ep_next", ">", class = "btn-sm btn-outline-secondary")
           )
         ),
@@ -946,6 +961,13 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
               "input.ext_method == 'local_model'",
               shiny::hr(),
               shiny::numericInput("local_model_table_index", "Table index", value = 1L, min = 1L, width = "40%"),
+              shiny::checkboxInput("auto_detect", "Detect tables when I change page", value = TRUE),
+              shiny::div(class = "d-flex gap-2 align-items-center mb-1",
+                shiny::actionButton("scan_doc", "Scan whole document",
+                                    icon = shiny::icon("magnifying-glass"),
+                                    class = "btn-sm btn-outline-secondary")
+              ),
+              shiny::uiOutput("doc_scan_ui"),
               shiny::tags$small(class = "text-muted",
                 shiny::icon("microchip"), " Small CPU table model (about 60 MB, about 1.5 s/page). Requires ",
                 shiny::tags$code("setup_local_model()"), " once."
@@ -1025,13 +1047,16 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
       error = function(e) NULL
     )
     req(!is.null(page_raw))
-    img <- .annotate_page(page_raw, rv$active_area, rv$pdf_path, pg, 150)
+    img <- .annotate_page(page_raw, rv$active_area, rv$pdf_path, pg, 150,
+                          boxes = .scan_boxes(rv$scan_results, pg))
     tmp <- tempfile(fileext = ".png")
     if (requireNamespace("magick", quietly = TRUE) && inherits(img, "magick-image")) {
       magick::image_write(img, path = tmp, format = "png")
     } else { writeBin(as.raw(img), tmp) }
     list(src = tmp, contentType = "image/png", width = "100%", deleteFile = TRUE)
   }, deleteFile = TRUE)
+
+  output$ep_page_label <- shiny::renderText(rv$viewer_page)
 
   # ── Brush capture bar ─────────────────────────────────────────────────────
   rv_brush <- shiny::reactive({
@@ -1350,7 +1375,8 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
   output$extract_preview_dt <- DT::renderDT({
     req(rv$active_label, rv$active_label %in% names(rv$tables))
     DT::datatable(rv$tables[[rv$active_label]],
-                  options = list(scrollX = TRUE, pageLength = 8, dom = "tip"),
+                  options = list(scrollX = TRUE, scrollY = "300px", scrollCollapse = TRUE,
+                                 paging = FALSE, dom = "ti"),
                   rownames = FALSE)
   })
 
@@ -1396,11 +1422,20 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
           shiny::div(class = "text-muted", style = "font-size:0.75rem",
             paste0(nr, " \u00d7 ", nc, "  ", cols))
         ),
-        shiny::actionButton(
-          paste0("scan_btn_", i), "Use",
-          class = "btn-sm btn-outline-warning py-0",
-          onclick = sprintf(
-            "Shiny.setInputValue('scan_use_selected', %d, {priority: 'event'})", i)
+        shiny::div(class = "d-flex gap-1",
+          if (!is.null(attr(it$df, "mx_bbox"))) shiny::actionButton(
+            paste0("scan_area_", i), "Area",
+            title = "Fill the Box tab with this table's position",
+            class = "btn-sm btn-outline-secondary py-0",
+            onclick = sprintf(
+              "Shiny.setInputValue('scan_use_area', %d, {priority: 'event'})", i)
+          ),
+          shiny::actionButton(
+            paste0("scan_btn_", i), "Use",
+            class = "btn-sm btn-outline-warning py-0",
+            onclick = sprintf(
+              "Shiny.setInputValue('scan_use_selected', %d, {priority: 'event'})", i)
+          )
         )
       )
     })
@@ -1419,8 +1454,175 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     it <- items[[i]]
     shiny::updateNumericInput(session, "ext_page_idx", value = it$page)
     shiny::updateNumericInput(session, "ext_tbl_idx",  value = it$index)
+    shiny::updateNumericInput(session, "local_model_table_index", value = it$index)
     bslib::nav_select("ext_tab", "Index")
   }, ignoreNULL = TRUE)
+
+  # "Area": copy a detected table's position into the Box tab so bbox/lattice/
+  # stream can re-extract exactly that region.
+  shiny::observeEvent(input$scan_use_area, {
+    req(rv$scan_results)
+    items <- .flatten_scan(rv$scan_results)
+    i <- as.integer(input$scan_use_area)
+    if (i < 1L || i > length(items)) return()
+    bb <- attr(items[[i]]$df, "mx_bbox")
+    if (is.null(bb)) return()
+    shiny::updateNumericInput(session, "ext_top",    value = floor(bb[["top"]]))
+    shiny::updateNumericInput(session, "ext_left",   value = floor(bb[["left"]]))
+    shiny::updateNumericInput(session, "ext_bottom", value = ceiling(bb[["bottom"]]))
+    shiny::updateNumericInput(session, "ext_right",  value = ceiling(bb[["right"]]))
+    shiny::updateNumericInput(session, "ext_page_box", value = items[[i]]$page)
+    bslib::nav_select("ext_tab", "Box")
+  }, ignoreNULL = TRUE)
+
+  # ── local_model: detect tables on the current page ────────────────────────
+  # Results are cached per page, so revisiting a page (or following a link from
+  # the document scan) is instant.
+  lm_page <- function(pg) {
+    key   <- as.character(pg)
+    cache <- shiny::isolate(rv$detect_cache)
+    if (!is.null(cache[[key]])) return(cache[[key]])
+    tbls <- .lm_page_tables(shiny::isolate(rv$pdf_path), pg, bbox = TRUE)
+    cache[[key]] <- tbls
+    rv$detect_cache <- cache
+    tbls
+  }
+
+  lm_ready <- function() {
+    if (!is.null(.lm_find_lit())) return(TRUE)
+    shiny::showNotification(
+      "local_model needs LiteParse. Run macrox::setup_local_model() once, then try again.",
+      type = "warning", duration = 8, id = "lm_missing")
+    FALSE
+  }
+
+  auto_page <- shiny::debounce(shiny::reactive(rv$viewer_page), 400)
+  shiny::observeEvent(
+    list(auto_page(), input$ext_method, input$auto_detect, rv$pdf_path), {
+      req(rv$pdf_path, identical(input$ext_method, "local_model"),
+          isTRUE(input$auto_detect))
+      pg <- auto_page()
+      cached <- !is.null(rv$detect_cache[[as.character(pg)]])
+      if (!cached && !lm_ready()) return()
+      if (!cached) {
+        id <- shiny::showNotification(
+          paste0("Detecting tables on page ", pg, "\u2026"),
+          duration = NULL, type = "message")
+        on.exit(shiny::removeNotification(id), add = TRUE)
+      }
+      tbls <- tryCatch(lm_page(pg), error = function(e) {
+        shiny::showNotification(paste("Detection failed:", conditionMessage(e)),
+                                type = "error")
+        NULL
+      })
+      req(!is.null(tbls))
+      rv$scan_results <- stats::setNames(list(tbls), as.character(pg))
+    }, ignoreInit = FALSE)
+
+  # ── local_model: scan the whole document ──────────────────────────────────
+  # LiteParse runs as background processes (three at a time), polled from a
+  # timer, so the app stays responsive and the scan can be cancelled. Where
+  # background processes are unavailable (Windows) it does one blocking page per
+  # tick instead.
+  n_parallel <- 3L
+
+  store_page <- function(pg, tbls) {
+    cache <- rv$detect_cache
+    cache[[as.character(pg)]] <- tbls
+    rv$detect_cache <- cache
+  }
+
+  shiny::observeEvent(input$scan_doc, {
+    req(rv$pdf_path)
+    if (!lm_ready()) return()
+    todo <- setdiff(seq_len(rv$n_pages), as.integer(names(rv$detect_cache)))
+    if (length(todo) == 0L) {
+      shiny::showNotification("Every page has already been scanned.", type = "message")
+      return()
+    }
+    dq$pages     <- todo
+    rv$doc_total <- length(todo)
+    rv$doc_done  <- 0L
+    rv$doc_wake  <- rv$doc_wake + 1L
+  })
+
+  shiny::observe({
+    rv$doc_wake
+    if (length(dq$pages) == 0L && length(dq$jobs) == 0L) return()
+    shiny::invalidateLater(200, session)
+    shiny::isolate({
+      path <- rv$pdf_path
+      # collect finished jobs
+      for (k in rev(seq_along(dq$jobs))) {
+        job <- dq$jobs[[k]]
+        if (!.lm_job_done(job)) next
+        tbls <- tryCatch(.lm_job_result(job), error = function(e) list())
+        dq$jobs[[k]] <- NULL
+        if (identical(job$path, path)) store_page(job$page, tbls)
+        if (rv$doc_total > 0L) rv$doc_done <- rv$doc_done + 1L
+      }
+      # start more
+      async <- .lm_async_ok()
+      while (length(dq$pages) > 0L && (length(dq$jobs) < n_parallel) &&
+             (async || length(dq$jobs) == 0L)) {
+        pg <- dq$pages[[1L]]
+        dq$pages <- dq$pages[-1L]
+        if (async) {
+          dq$jobs[[length(dq$jobs) + 1L]] <- tryCatch(
+            .lm_start_job(path, pg),
+            error = function(e) { store_page(pg, list()); NULL })
+          dq$jobs <- Filter(Negate(is.null), dq$jobs)
+        } else {
+          tbls <- tryCatch(.lm_page_tables(path, pg, bbox = TRUE), error = function(e) list())
+          store_page(pg, tbls)
+          if (rv$doc_total > 0L) rv$doc_done <- rv$doc_done + 1L
+          break
+        }
+      }
+    })
+  })
+
+  shiny::observeEvent(input$scan_doc_cancel, {
+    dq$pages     <- integer(0)   # running jobs finish and are cached, uncounted
+    rv$doc_total <- 0L
+    rv$doc_done  <- 0L
+  })
+
+  output$doc_scan_ui <- shiny::renderUI({
+    total <- rv$doc_total; done <- rv$doc_done
+    cache <- rv$detect_cache
+    if (length(cache) == 0L && total == 0L) return(NULL)
+    running <- total > 0L && done < total
+    pages_with <- sort(as.integer(names(cache)[lengths(cache) > 0L]))
+    bar <- if (running) shiny::div(class = "mb-2",
+      shiny::div(class = "progress", style = "height:6px;",
+        shiny::div(class = "progress-bar bg-warning", role = "progressbar",
+                   style = sprintf("width:%d%%", round(100 * done / total)))),
+      shiny::div(class = "d-flex justify-content-between small text-muted mt-1",
+        shiny::span(sprintf("Scanning\u2026 %d / %d pages", done, total)),
+        shiny::actionLink("scan_doc_cancel", "Cancel")))
+    chips <- if (length(pages_with) > 0L) shiny::div(class = "mb-2",
+      shiny::div(class = "small text-muted mb-1",
+        sprintf("%d page%s with tables (%d scanned):", length(pages_with),
+                if (length(pages_with) == 1L) "" else "s", length(cache))),
+      shiny::div(class = "d-flex flex-wrap gap-1",
+        lapply(pages_with, function(p) shiny::tags$a(
+          href = "#", class = "badge text-bg-warning text-decoration-none",
+          title = sprintf("%d table(s)", length(cache[[as.character(p)]])),
+          onclick = sprintf(
+            "Shiny.setInputValue('doc_jump', %d, {priority: 'event'}); return false;", p),
+          paste0("p.", p)))))
+    else if (!running && length(cache) > 0L) shiny::div(
+      class = "small text-muted mb-2", sprintf("No tables found in %d scanned page(s).", length(cache)))
+    shiny::tagList(bar, chips)
+  })
+
+  shiny::observeEvent(input$doc_jump, {
+    pg <- max(1L, min(rv$n_pages, as.integer(input$doc_jump)))
+    rv$viewer_page <- pg; rv$active_area <- NULL; rv$area_active <- FALSE
+    shiny::updateNumericInput(session, "ep_page",     value = pg)
+    shiny::updateNumericInput(session, "viewer_page", value = pg)
+  })
 
   # ── Tables panel ──────────────────────────────────────────────────────────
   output$tables_panel <- shiny::renderUI({
@@ -2997,6 +3199,17 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
   }
   pages <- sort(unique(pages[pages >= 1L]))
   if (length(pages) == 0L) NULL else pages
+}
+
+# Boxes to draw on the page image for the tables detected on `page`.
+.scan_boxes <- function(res, page) {
+  tbls <- res[[as.character(page)]]
+  out  <- list()
+  for (j in seq_along(tbls)) {
+    bb <- attr(tbls[[j]], "mx_bbox")
+    if (!is.null(bb)) out[[length(out) + 1L]] <- list(index = j, bbox = bb)
+  }
+  out
 }
 
 .flatten_scan <- function(res) {
