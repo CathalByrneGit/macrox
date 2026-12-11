@@ -10,7 +10,7 @@ view_in_pdf(sess, step = NULL, dpi = 150)
 \item{sess}{A \code{macrox_session} object.}
 
 \item{step}{Integer step index. Defaults to the most recent step with a
-page location (\code{select_table} or \code{select_table_llm}).}
+page location (\code{select_table}, \code{select_table_llm} or \code{select_table_local_model}).}
 
 \item{dpi}{Render resolution (default 150).}
 }
@@ -18,7 +18,7 @@ page location (\code{select_table} or \code{select_table_llm}).}
 The bounding box area (named numeric vector or NULL), invisibly.
 }
 \description{
-Renders the PDF page for a \code{select_table} or \code{select_table_llm} step and
+Renders the PDF page for a \code{select_table}, \code{select_table_llm} or \code{select_table_local_model} step and
 opens it in the RStudio Viewer or system browser. If the step used a
 bounding box, the selected area is highlighted in blue. Requires \code{magick}
 for annotations (Suggests).

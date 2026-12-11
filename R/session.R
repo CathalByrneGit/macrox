@@ -53,7 +53,7 @@ NULL
 #'
 #' @param path Path to a PDF file, or an image file (PNG, JPG, TIFF, BMP, GIF,
 #'   WEBP). Image files are automatically converted to PDF; only
-#'   [select_table_llm()] and [select_table_docling()] work on the resulting
+#'   [select_table_llm()] and [select_table_local_model()] work on the resulting
 #'   session.
 #' @return An invisible `macrox_session` environment.
 #' @export
@@ -99,7 +99,7 @@ mx_session <- function(path = NULL) {
     cli::cli_inform(c(
       "i" = "Image file detected: {.file {basename(path)}}",
       "i" = "Converting to PDF for processing.",
-      "!" = "Only {.fn select_table_llm} and {.fn select_table_docling} will work on this session.",
+      "!" = "Only {.fn select_table_llm} and {.fn select_table_local_model} will work on this session.",
       " " = "{.fn select_table} requires a native PDF with a text/vector layer."
     ))
     tmp_pdf        <- tempfile(fileext = ".pdf")
@@ -298,7 +298,7 @@ show_steps <- function(sess) {
       pgs <- s$pages %||% integer(0)
       paste0("pages ", min(pgs), "-", max(pgs), " [", s$method %||% "bbox", "]")
     },
-    select_table_docling = paste0("page ", s$page, ", table ", s$table_index %||% 1),
+    select_table_local_model = paste0("page ", s$page, ", table ", s$table_index %||% 1),
     rename_columns = paste0(length(s$mapping), " renames"),
     cast_types     = paste0(length(s$types), " casts"),
     filter_rows    = paste0("exclude: ", s$exclude_where),

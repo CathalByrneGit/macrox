@@ -1,0 +1,190 @@
+test_that(".html_table_to_df() flattens a two-level header with colspans", {
+  html <- paste0(
+    "<table>",
+    "<tr><th>County</th><th colspan=\"2\">Beef</th><th>Total</th></tr>",
+    "<tr><th></th><th>Male</th><th>Female</th><th></th></tr>",
+    "<tr><td>Carlow</td><td>11,554</td><td>10,443</td><td>21,997</td></tr>",
+    "<tr><td>Cavan</td><td>30,815</td><td>28,788</td><td>59,603</td></tr>",
+    "</table>")
+  df <- macrox:::.html_table_to_df(html)
+  expect_equal(dim(df), c(2L, 4L))
+  expect_equal(names(df), c("County", "Beef.Male", "Beef.Female", "Total"))
+  expect_equal(df$Beef.Female, c("10,443", "28,788"))
+})
+
+test_that(".html_table_to_df() expands rowspans in body and header", {
+  html <- paste0(
+    "<table>",
+    "<tr><th rowspan=\"2\">Region</th><th>A</th><th>B</th></tr>",
+    "<tr><th>x</th><th>y</th></tr>",
+    "<tr><td rowspan=\"2\">North</td><td>1</td><td>2</td></tr>",
+    "<tr><td>3</td><td>4</td></tr>",
+    "</table>")
+  df <- macrox:::.html_table_to_df(html)
+  expect_equal(names(df), c("Region", "A.x", "B.y"))
+  expect_equal(df$Region, c("North", "North"))
+  expect_equal(df[[3]], c("2", "4"))
+})
+
+test_that(".html_table_to_df() unescapes entities and drops inner tags", {
+  html <- "<table><tr><th>Name</th><th>V</th></tr><tr><td>A &amp; B<br/>c</td><td><b>1</b></td></tr></table>"
+  df <- macrox:::.html_table_to_df(html)
+  expect_equal(df$Name, "A & B c")
+  expect_equal(df$V, "1")
+})
+
+test_that(".lm_html_tables() finds every table in markdown", {
+  md <- "# T\n\n<table>\n<tr><td>a</td></tr>\n</table>\n\ntext\n\n<table><tr><td>b</td></tr></table>"
+  expect_length(macrox:::.lm_html_tables(md), 2L)
+})
+
+test_that("select_table_local_model() explains how to install when lit is missing", {
+  withr::local_options(macrox.lit_path = NULL)
+  withr::local_envvar(MACROX_LIT = NA, PATH = "")
+  testthat::local_mocked_bindings(.lm_venv_dir = function() tempfile(), .package = "macrox")
+  sess <- structure(list(path = "x.pdf"), class = "macrox_session")
+  expect_error(select_table_local_model(sess, "t", 1), "setup_local_model")
+})
+
+test_that("select_table_local_model() extracts a table end to end", {
+  lit <- macrox:::.lm_find_lit()
+  skip_if(is.null(lit), "LiteParse (`lit`) is not installed")
+  pdf <- testthat::test_path("..", "..", "AIM_Stats_Report_060525.pdf")
+  skip_if(!file.exists(pdf), "AIM report not available (source checkout only)")
+  sess <- mx_session(pdf)
+  expect_no_error(select_table_local_model(sess, "t", 9))
+  df <- get_table(sess, "t")
+  expect_equal(dim(df), c(27L, 9L))
+  expect_equal(df[[1]][1], "Carlow")
+  expect_equal(df[[4]][1], "21,997")
+})
+
+test_that("detect_tables_quietly(method = 'local_model') filters by min_rows per page", {
+  fake <- list(data.frame(a = 1:3), data.frame(a = integer(0)))
+  testthat::local_mocked_bindings(
+    .lm_page_tables = function(path, page, ocr = "auto", bbox = FALSE) if (page == 2) fake else list(),
+    .package = "macrox"
+  )
+  testthat::local_mocked_bindings(
+    pdf_info = function(...) list(pages = 3L), .package = "pdftools"
+  )
+  out <- detect_tables_quietly("x.pdf", pages = 1:3, method = "local_model", min_rows = 1L)
+  expect_named(out, "2")
+  expect_length(out[["2"]], 1L)
+})
+
+test_that("select_table_local_model() records a replayable step", {
+  testthat::local_mocked_bindings(
+    .lm_page_tables = function(path, page, ocr = "auto") list(data.frame(a = c("1", "2"))),
+    .package = "macrox"
+  )
+  sess <- make_sess()
+  suppressMessages(select_table_local_model(sess, "t", page = 4))
+  expect_equal(sess$steps[[length(sess$steps)]]$step, "select_table_local_model")
+  expect_equal(sess$steps[[length(sess$steps)]]$page, 4L)
+  expect_equal(nrow(sess$tables$t), 2L)
+})
+
+test_that("replaying a legacy select_table_docling step explains the removal", {
+  sess <- make_sess()
+  expect_error(
+    macrox:::.dispatch_step(sess, list(step = "select_table_docling", label = "t", page = 1)),
+    "select_table_local_model"
+  )
+})
+
+# ---- table positions ------------------------------------------------------
+
+make_words <- function() {
+  # a 5-row x 3-col table plus a stray repeat of "11" far away and a page number
+  rows <- do.call(rbind, lapply(1:5, function(r) data.frame(
+    x = c(100, 200, 300), y = 200 + 15 * r, width = 30, height = 10,
+    text = c(paste0("name", r), as.character(10 * r), as.character(100 * r)),
+    stringsAsFactors = FALSE)))
+  hdr <- data.frame(x = c(100, 200, 300), y = 180, width = 30, height = 10,
+                    text = c("County", "Male", "Total"), stringsAsFactors = FALSE)
+  stray <- data.frame(x = 20, y = 700, width = 10, height = 10, text = "10",
+                      stringsAsFactors = FALSE)
+  rbind(hdr, rows, stray)
+}
+
+test_that(".lm_table_bbox() boxes the table, adds the header, ignores strays", {
+  testthat::local_mocked_bindings(.lm_words = function(path) list(make_words()), .package = "macrox")
+  df <- data.frame(County = paste0("name", 1:5), Male = as.character(10 * 1:5),
+                   Total = as.character(100 * 1:5))
+  bb <- macrox:::.lm_table_bbox(df, "x.pdf", 1L)
+  expect_named(bb, c("top", "left", "bottom", "right"))
+  expect_lt(bb[["top"]], 181)      # header row included
+  expect_equal(bb[["left"]], 98)   # stray at x = 20 ignored
+  expect_equal(bb[["right"]], 332)
+  expect_lt(bb[["bottom"]], 300)   # stray at y = 700 ignored
+})
+
+test_that(".lm_table_bbox() returns NULL without a text layer or enough matches", {
+  testthat::local_mocked_bindings(.lm_words = function(path) list(make_words()[0, ]), .package = "macrox")
+  expect_null(macrox:::.lm_table_bbox(data.frame(a = "1"), "x.pdf", 1L))
+  testthat::local_mocked_bindings(.lm_words = function(path) NULL, .package = "macrox")
+  expect_null(macrox:::.lm_table_bbox(data.frame(a = "1"), "x.pdf", 1L))
+})
+
+test_that(".scan_boxes() returns only tables that have a position", {
+  a <- data.frame(x = 1); attr(a, "mx_bbox") <- c(top = 1, left = 2, bottom = 3, right = 4)
+  b <- data.frame(x = 1)
+  res <- list("9" = list(a, b), "10" = list(b))
+  boxes <- macrox:::.scan_boxes(res, 9L)
+  expect_length(boxes, 1L)
+  expect_equal(boxes[[1]]$index, 1L)
+  expect_length(macrox:::.scan_boxes(res, 10L), 0L)
+  expect_length(macrox:::.scan_boxes(NULL, 9L), 0L)
+})
+
+test_that(".annotate_page() draws detected boxes without error", {
+  skip_if_not_installed("magick")
+  skip_if_not_installed("pdftools")
+  pdf <- tempfile(fileext = ".pdf"); grDevices::pdf(pdf); graphics::plot.new(); grDevices::dev.off()
+  raw <- pdftools::pdf_render_page(pdf, page = 1, dpi = 50, numeric = FALSE)
+  img <- macrox:::.annotate_page(raw, NULL, pdf, 1L, 50,
+           boxes = list(list(index = 1L, bbox = c(top = 50, left = 50, bottom = 300, right = 400))))
+  expect_s3_class(img, "magick-image")
+  plain <- macrox:::.annotate_page(raw, NULL, pdf, 1L, 50)
+  expect_false(identical(magick::image_data(img), magick::image_data(plain)))
+})
+
+# ---- background jobs (the app's whole-document scan) -----------------------
+
+fake_lit <- function(body, exit = 0L) {
+  f <- tempfile(fileext = ".sh")
+  writeLines(c("#!/bin/sh",
+    'while [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then out="$2"; fi; shift; done',
+    body, paste("exit", exit)), f)
+  Sys.chmod(f, "0755")
+  f
+}
+
+wait_for_job <- function(job, timeout = 10) {
+  t0 <- Sys.time()
+  while (!macrox:::.lm_job_done(job) && as.numeric(Sys.time() - t0, units = "secs") < timeout) Sys.sleep(0.05)
+}
+
+test_that("a background job returns immediately and yields the parsed table", {
+  skip_on_os("windows")
+  lit <- fake_lit('printf "<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>" > "$out"')
+  withr::local_options(macrox.lit_path = lit)
+  t0 <- Sys.time()
+  job <- macrox:::.lm_start_job("doc with space.pdf", 3L)
+  expect_lt(as.numeric(Sys.time() - t0, units = "secs"), 2)
+  wait_for_job(job)
+  expect_true(macrox:::.lm_job_done(job))
+  res <- macrox:::.lm_job_result(job, bbox = FALSE)
+  expect_length(res, 1L)
+  expect_equal(dim(res[[1]]), c(1L, 2L))
+  expect_false(file.exists(job$rc))   # temp files cleaned up
+})
+
+test_that("a failing background job reports the exit status", {
+  skip_on_os("windows")
+  withr::local_options(macrox.lit_path = fake_lit("", exit = 3L))
+  job <- macrox:::.lm_start_job("x.pdf", 1L)
+  wait_for_job(job)
+  expect_error(macrox:::.lm_job_result(job), "exit status 3")
+})

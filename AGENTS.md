@@ -8,3 +8,6 @@
 ## Agent feedback loop
 `test_extraction()` returns `status`, `metrics`, `guidance`, `preview`.
 Loop until `status == "success"` then `save_macro()`.
+
+`method` is one of `bbox`, `lattice`, `stream`, `local_model` or `llm`. `local_model` runs a small
+CPU table-structure model (needs `setup_local_model()` once) and ignores `area` and `header_rows`.

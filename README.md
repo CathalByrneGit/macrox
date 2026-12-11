@@ -19,10 +19,10 @@ remotes::install_github("cathalbyrnegit/macrox")
 install.packages(c("magick", "ellmer", "validate", "shinyAce", "shinyFiles"))
 ```
 
-**Optional Python backends** (Docling for ML table detection, GLiNER2 for local NLP):
+**Optional Python backends** (LiteParse for ML table structure, GLiNER2 for local NLP):
 
 ```r
-setup_docling()   # ~2-3 GB models, one-time setup
+setup_local_model()  # LiteParse + OCRia-nano, ~60 MB, one-time setup
 setup_gliner()    # ~500 MB model, one-time setup
 ```
 
@@ -67,7 +67,7 @@ mx_replay("report_2025.pdf", macro = "my_report")
 |---|---|
 | `bbox` | Messy PDFs, charts on same page, no Java needed |
 | `lattice` / `stream` | Clean PDFs with grid lines or aligned columns (needs Java) |
-| `docling` | Scanned PDFs, offline, ML layout detection |
+| `local_model` | Spanning headers and tightly spaced columns; small CPU-only ML model (about 60 MB, about 1.5 s/page). The app can detect and outline tables on each page and scan a whole document in the background |
 | `llm` | Multi-level headers, irregular layouts, any provider via ellmer |
 
 ---
@@ -78,7 +78,7 @@ mx_replay("report_2025.pdf", macro = "my_report")
 |---|---|
 | [Getting Started](https://cathalbyrnegit.github.io/macrox/doc/macrox.html) | Full script workflow: extract → clean → validate → save → replay |
 | [The Shiny App](https://cathalbyrnegit.github.io/macrox/doc/shiny-app.html) | Point-and-click extraction with screenshots: extract, clean, split columns, export a macro |
-| [Extraction Methods](https://cathalbyrnegit.github.io/macrox/doc/extraction-methods.html) | bbox tuning, lattice/stream, Docling, multi-page tables, method selection guide |
+| [Extraction Methods](https://cathalbyrnegit.github.io/macrox/doc/extraction-methods.html) | bbox tuning, lattice/stream, local_model, multi-page tables, method selection guide |
 | [LLM Integration](https://cathalbyrnegit.github.io/macrox/doc/llm-integration.html) | Provider setup, schemas, global config, items, GLiNER2 |
 | [Macros & Testing](https://cathalbyrnegit.github.io/macrox/doc/macros-and-testing.html) | Parameterised macros, batch replay, diff, CI snapshot testing |
 

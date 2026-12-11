@@ -8,7 +8,7 @@ test_extraction(
   file,
   page,
   area = NULL,
-  method = c("bbox", "lattice", "stream", "llm"),
+  method = c("bbox", "lattice", "stream", "local_model", "llm"),
   header_rows = 1L,
   label = "target",
   provider = "anthropic",
@@ -26,7 +26,8 @@ test_extraction(
 for the full page.}
 
 \item{method}{Extraction method: \code{"bbox"} (default), \code{"lattice"},
-\code{"stream"}, or \code{"llm"}.}
+\code{"stream"}, \code{"local_model"} (small CPU table-structure model; ignores
+\code{area} and \code{header_rows}, see \code{\link[=select_table_local_model]{select_table_local_model()}}), or \code{"llm"}.}
 
 \item{header_rows}{Number of header rows (default 1).}
 

@@ -80,7 +80,7 @@ The app provides a full extraction workflow without writing any R code.  Select 
 
 | Tab | Purpose |
 |---|---|
-| **Extract** | Full PDF viewer, draw-to-select area, method picker (bbox / lattice / stream / docling / llm), live preview. `←` / `→` navigate pages. Its **Struct** sub-tab extracts structured records (several fields, many rows) via GLiNER2. |
+| **Extract** | Full PDF viewer, draw-to-select area, method picker (bbox / lattice / stream / local_model / llm), live preview. `←` / `→` navigate pages. Its **Struct** sub-tab extracts structured records (several fields, many rows) via GLiNER2. |
 | **Tables** | One tab per extracted table. Rename, cast types, filter rows, split columns, undo, validate rules, column stats. |
 | **Items** | Extract single metadata fields (invoice numbers, dates, totals) via LLM or GLiNER2. |
 | **Steps** | Recorded step badges. Click one to inspect its parameters, or remove it. |
@@ -119,28 +119,16 @@ sess |> select_table("calf_monthly", page = 8, method = "lattice")
 sess |> select_table("calf_stream",  page = 9, method = "stream")
 ```
 
-### docling — ML layout engine (IBM Research)
+### local_model — small CPU table model
 
-Uses Docling's deep learning layout models to detect and extract tables.  Converts scanned PDFs and handles complex multi-column layouts where positional methods fail.  Runs fully offline after a one-time model download (~2-3 GB).  No API key required.
+A small learned table-structure model (LiteParse with OCRia-nano, about 60 MB) that runs on CPU as a subprocess. It keeps spanning headers and closely spaced numeric columns separate, reads the PDF text layer when there is one, and falls back to OCR for scans. About 1.5 s per page, fully offline after setup.
 
-```{r docling-setup}
-# One-time setup — installs docling into a Python virtualenv
-setup_docling()
-# Restart R before first use
+```{r local-model, eval = FALSE}
+setup_local_model()   # once: pip install liteparse + model
+
+sess |> detect_tables(pages = 1:20, method = "local_model")
+sess |> select_table_local_model("financials", page = 10, table_index = 1)
 ```
-
-```{r docling}
-# Scan for tables using Docling's ML detection (single-pass, cached)
-sess |> detect_tables(pages = 1:20, method = "docling")
-
-# Extract a specific table
-sess |> select_table_docling("financials", page = 10, table_index = 1)
-
-# Release the document cache when done
-close_docling()
-```
-
-Docling caches converted pages in memory, so repeated calls for different tables on the same page are fast.  Use `close_docling()` to release the cache.
 
 ### llm — LLM engine via ellmer
 
@@ -547,7 +535,7 @@ steps:
     area: [80, 30, 500, 750]
     header_rows: 1
 
-  - step: select_table_docling
+  - step: select_table_local_model
     label: financials
     page: 10
     table_index: 1
@@ -640,11 +628,11 @@ observe({
 | Whitespace-aligned columns, no grid | `stream` |
 | Charts and tables on the same page | `bbox` + `area =` |
 | Numbers running together | `bbox` + `col_gap =` |
-| Scanned PDF, no selectable text | `docling` or `llm` |
-| Complex layout, offline | `docling` |
+| Scanned PDF, no selectable text | `local_model` or `llm` |
+| Spanning headers or tight columns, offline | `local_model` |
 | Multi-level / spanning headers | `llm` with `schema =` |
 | Complex irregular layout | `llm` |
-| No API key / offline | `bbox`, tabulapdf, or `docling` |
+| No API key / offline | `bbox`, tabulapdf, or `local_model` |
 | Single metadata fields | `select_item()` with `llm` or `gliner` |
 | Structured records from text | `select_struct()` with GLiNER2 |
 
@@ -660,7 +648,7 @@ observe({
 | `cli` | Console output | Yes |
 | `rlang` | `%\|\|%` operator | Yes |
 | `tabulapdf` | `lattice` / `stream` (needs Java) | Suggests |
-| `reticulate` | Python bridge for Docling and GLiNER2 | Suggests |
+| `reticulate` | Python bridge for GLiNER2 | Suggests |
 | `magick` | Page annotation; image cropping for LLM | Suggests |
 | `ellmer` | LLM extraction | Suggests |
 | `validate` | Data quality rules | Suggests |

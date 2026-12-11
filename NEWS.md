@@ -1,0 +1,38 @@
+# macrox (development version)
+
+## New
+
+* New `local_model` extraction engine: `select_table_local_model()` and
+  `setup_local_model()`. It runs LiteParse with the OCRia-nano table-structure
+  model (about 60 MB, CPU only) as a subprocess, so spanning headers and tightly
+  spaced numeric columns stay separate. It reads the PDF text layer for
+  born-digital pages and uses OCR for scans and images. No reticulate needed.
+  Install with `setup_local_model()`, or put the `lit` command on your `PATH`
+  (or set `options(macrox.lit_path = ...)` / `MACROX_LIT`).
+* `detect_tables()`, `detect_tables_quietly()`, `test_extraction()`, the Shiny
+  app (Extract panel and the module's new "Local model" tab) support
+  `method = "local_model"`.
+* Macros record and replay `select_table_local_model` steps.
+
+## Shiny app
+
+* Extract tab with `local_model`: tables are detected on each page you visit
+  (cached per page) and shown as cards, with numbered dashed boxes drawn on the
+  page image for born-digital pages. **Use** sends a table to the Index tab and
+  **Area** copies its position into the Box tab.
+* "Scan whole document" runs LiteParse as background processes (three at a time)
+  with a progress bar, a Cancel link and clickable page chips for the pages that
+  have tables. The app stays responsive while it runs. On Windows it falls back
+  to one blocking page at a time.
+* Fixed: the whole Extract panel re-rendered on every page change, resetting the
+  method, label and other inputs to their defaults. They now persist.
+* The extraction preview scrolls with a sticky header instead of paging.
+
+## Removed
+
+* The Docling engine is removed: `select_table_docling()`, `setup_docling()`
+  and `close_docling()`, and `method = "docling"` in `detect_tables()` and the
+  app. `local_model` matched Docling's accuracy on our test table at about 14x
+  the speed and about 1/30 of the install size. Replaying a macro that still
+  has a `select_table_docling` step now stops with a message; change the step
+  name to `select_table_local_model` in the YAML, or re-record the step.

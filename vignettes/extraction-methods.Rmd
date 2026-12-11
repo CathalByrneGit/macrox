@@ -23,12 +23,12 @@ macrox ships five extraction engines. They can be mixed freely within the same s
 | Whitespace-aligned columns, no grid | `stream` |
 | Charts and tables on the same page | `bbox` + `area =` |
 | Numbers running together | `bbox` + `col_gap =` |
-| Scanned PDF, no selectable text | `docling` or `llm` |
-| Complex layout, must work offline | `docling` |
+| Scanned PDF, no selectable text | `local_model` or `llm` |
+| Spanning headers or tightly spaced columns, offline | `local_model` |
 | Multi-level / spanning headers | `llm` with `schema =` |
 | Highly irregular layout | `llm` |
 | Multi-page table, complex layout | `stack_pages()` with `method = "llm"` |
-| No API key / air-gapped | `bbox`, tabulapdf, or `docling` |
+| No API key / air-gapped | `bbox`, tabulapdf, or `local_model` |
 
 Start with `detect_tables()` to see what the engines find automatically:
 
@@ -105,43 +105,34 @@ If Java is not available, macrox falls back to `bbox` with a warning.
 
 ---
 
-## docling — ML layout engine
+## `local_model` {#local_model}
 
-Uses [Docling](https://ds4sd.github.io/docling/) (IBM Research) deep learning models. Detects and extracts tables from scanned PDFs and complex multi-column layouts where positional methods fail. Runs **fully offline** after a one-time model download (~2–3 GB).
+A small learned table-structure model (LiteParse with OCRia-nano, about 60 MB of ONNX weights) that runs on CPU as a subprocess. It predicts the cell grid, so spanning headers and closely spaced numeric columns stay separate where `bbox` merges them (the "10,443 21,997 3,753" problem). Born-digital pages are read from the PDF text layer; scans fall back to OCR.
 
-### One-time setup
+On the AIM report's calf-births table it returned all 216 numeric cells correctly in about 1.5 s per page, compared with 21 s for Docling and about 42 s for PaddleOCR on the same 4-core machine (neither is supported by macrox).
 
-```{r docling-setup}
-setup_docling()   # installs Docling into a managed Python virtualenv
-# Restart R before first use
+```{r lmc, eval = FALSE}
+setup_local_model()   # once: pip install liteparse + model (about 60 MB)
+
+sess |> select_table_local_model("calves", page = 9)
+
+# Scan a range of pages (one LiteParse call per page)
+sess |> detect_tables(pages = 8:12, method = "local_model")
 ```
 
-### Usage
+Multi-level headers are joined with `.`, e.g. `Calves.born.to.Beef.Bull.Male`. No reticulate is needed. If you already have `lit` on your `PATH`, or set `options(macrox.lit_path = ...)` / `MACROX_LIT`, `setup_local_model()` is not required.
 
-```{r docling-use}
-# Scan for tables using Docling's ML detection
-sess |> detect_tables(pages = 1:20, method = "docling")
+### local_model vs LLM
 
-# Extract a specific table (by table_index on that page)
-sess |> select_table_docling("financials", page = 10, table_index = 1)
-
-# Release the in-memory document cache when done
-close_docling()
-```
-
-Docling caches converted pages in memory, so extracting multiple tables from the same page is fast. Call `close_docling()` when the session is complete to free memory.
-
-### Docling vs LLM
-
-Both handle scanned PDFs. Choose Docling when:
+Both handle scanned PDFs. Choose `local_model` when:
 
 - You need **offline / air-gapped** operation
-- You process **many pages** (Docling is faster than LLM at scale)
-- Layout is complex but headers are **single-row**
+- You process **many pages** (about 1.5 s per page on CPU, no per-page cost)
+- You want **spanning headers** kept as separate levels
 
 Choose LLM when:
 
-- Headers are **multi-level or spanning** and the schema matters
+- The schema matters and you want **named, typed output** from an irregular layout
 - The table occupies an **irregular bounding box**
 - You already have an LLM provider set up
 
