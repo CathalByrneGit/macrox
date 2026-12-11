@@ -131,6 +131,20 @@ close_docling()
 
 Docling caches converted pages in memory, so extracting multiple tables from the same page is fast. Call `close_docling()` when the session is complete to free memory.
 
+## `localmodelcpu`
+
+A small learned table-structure model (LiteParse with OCRia-nano, about 60 MB of ONNX weights) that runs on CPU as a subprocess. It predicts the cell grid, so spanning headers and closely spaced numeric columns stay separate where `bbox` merges them (the "10,443 21,997 3,753" problem). Born-digital pages are read from the PDF text layer; scans fall back to OCR.
+
+On the AIM report's calf-births table it returned all 216 numeric cells correctly in about 1.5 s per page, compared with 21 s for Docling and about 42 s for PaddleOCR on the same 4-core machine.
+
+```{r lmc, eval = FALSE}
+setup_localmodelcpu()   # once: pip install liteparse + model (about 60 MB)
+
+sess |> select_table_localmodelcpu("calves", page = 9)
+```
+
+Multi-level headers are joined with `.`, e.g. `Calves.born.to.Beef.Bull.Male`. No reticulate is needed. If you already have `lit` on your `PATH`, or set `options(macrox.lit_path = ...)` / `MACROX_LIT`, `setup_localmodelcpu()` is not required.
+
 ### Docling vs LLM
 
 Both handle scanned PDFs. Choose Docling when:

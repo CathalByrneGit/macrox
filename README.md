@@ -23,6 +23,7 @@ install.packages(c("magick", "ellmer", "validate", "shinyAce", "shinyFiles"))
 
 ```r
 setup_docling()   # ~2-3 GB models, one-time setup
+setup_localmodelcpu()  # LiteParse + OCRia-nano, ~60 MB, one-time setup
 setup_gliner()    # ~500 MB model, one-time setup
 ```
 
@@ -61,13 +62,14 @@ mx_replay("report_2025.pdf", macro = "my_report")
 
 ---
 
-## Five extraction engines
+## Six extraction engines
 
 | Engine | Best for |
 |---|---|
 | `bbox` | Messy PDFs, charts on same page, no Java needed |
 | `lattice` / `stream` | Clean PDFs with grid lines or aligned columns (needs Java) |
 | `docling` | Scanned PDFs, offline, ML layout detection |
+| `localmodelcpu` | Spanning headers and tightly spaced columns; small CPU-only ML model (about 60 MB, about 1.5 s/page) |
 | `llm` | Multi-level headers, irregular layouts, any provider via ellmer |
 
 ---

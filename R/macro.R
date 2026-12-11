@@ -363,6 +363,14 @@ mx_replay_batch <- function(files, macro, macro_path = ".", params = list(),
       table_index = step$table_index %||% 1L
     ),
 
+    select_table_localmodelcpu = select_table_localmodelcpu(
+      sess,
+      label       = step$label,
+      page        = step$page,
+      table_index = step$table_index %||% 1L,
+      ocr         = step$ocr %||% "auto"
+    ),
+
     split_column = split_column(
       sess,
       table = step$table,

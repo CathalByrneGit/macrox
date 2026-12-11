@@ -299,6 +299,7 @@ show_steps <- function(sess) {
       paste0("pages ", min(pgs), "-", max(pgs), " [", s$method %||% "bbox", "]")
     },
     select_table_docling = paste0("page ", s$page, ", table ", s$table_index %||% 1),
+    select_table_localmodelcpu = paste0("page ", s$page, ", table ", s$table_index %||% 1),
     rename_columns = paste0(length(s$mapping), " renames"),
     cast_types     = paste0(length(s$types), " casts"),
     filter_rows    = paste0("exclude: ", s$exclude_where),
