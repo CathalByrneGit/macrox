@@ -481,8 +481,10 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
             shiny::tags$dd("tabulapdf whitespace mode. Best for tables aligned by spaces rather than lines."),
             shiny::tags$dt(shiny::tags$code("llm")),
             shiny::tags$dd("Sends a rendered page image to an LLM. Best for complex or scanned layouts where other methods fail. Requires an API key."),
+            shiny::tags$dt(shiny::tags$code("local_model")),
+            shiny::tags$dd("Small learned table-structure model (LiteParse + OCRia-nano) on CPU. Keeps spanning headers and tightly spaced columns separate. Fully offline after ", shiny::tags$code("setup_local_model()"), "."),
             shiny::tags$dt(shiny::tags$code("docling")),
-            shiny::tags$dd("IBM Docling ML layout model. Works fully offline after one-time setup. Best for scanned PDFs and complex layouts. Run ", shiny::tags$code("setup_docling()"), " once before first use.")
+            shiny::tags$dd("Deprecated: use local_model. IBM Docling ML layout model, about 1.7 GB.")
           )
         )
       )
@@ -940,8 +942,17 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
           shiny::conditionalPanel(
             "input.ext_tab !== 'Struct'",
             shiny::selectInput("ext_method", "Method",
-                               choices = c("bbox", "lattice", "stream", "llm", "docling"),
+                               choices = c("bbox", "lattice", "stream", "llm", "local_model", "docling"),
                                selected = "bbox"),
+            shiny::conditionalPanel(
+              "input.ext_method == 'local_model'",
+              shiny::hr(),
+              shiny::numericInput("local_model_table_index", "Table index", value = 1L, min = 1L, width = "40%"),
+              shiny::tags$small(class = "text-muted",
+                shiny::icon("microchip"), " Small CPU table model (about 60 MB, about 1.5 s/page). Requires ",
+                shiny::tags$code("setup_local_model()"), " once."
+              )
+            ),
             shiny::conditionalPanel(
               "input.ext_method == 'docling'",
               shiny::hr(),
@@ -1258,7 +1269,20 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
 
       if (!isTRUE(struct_done)) {
 
-      if (method == "docling") {
+      if (method == "local_model") {
+        tbl_idx <- as.integer(input$local_model_table_index %||% 1L)
+        tmp <- new.env(parent = emptyenv())
+        tmp$path <- rv$pdf_path; tmp$tables <- list(); tmp$steps <- list()
+        tmp$.replaying <- TRUE; class(tmp) <- "macrox_session"
+        select_table_local_model(tmp, label = label, page = page, table_index = tbl_idx)
+        df <- tmp$tables[[label]]
+        if (is.null(df) || nrow(df) == 0) stop("local_model returned no data.")
+        rv$tables[[label]] <- df
+        new_step <- list(
+          step = "select_table_local_model", label = label,
+          page = page, table_index = tbl_idx, ocr = "auto")
+        rv$steps <- .replace_or_append_extraction(rv$steps, label, new_step)
+      } else if (method == "docling") {
         if (!requireNamespace("reticulate", quietly = TRUE))
           stop("Install reticulate and run macrox::setup_docling() first.")
         tbl_idx <- as.integer(input$docling_table_index %||% 1L)
@@ -1362,7 +1386,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     req(rv$pdf_path)
     page   <- as.integer(input$ext_page_idx %||% 1L)
     method <- input$ext_method %||% "lattice"
-    if (!method %in% c("lattice", "stream", "docling")) method <- "lattice"
+    if (!method %in% c("lattice", "stream", "local_model", "docling")) method <- "lattice"
     rv$scan_results <- NULL
     id <- shiny::showNotification(
       paste0("Scanning page ", page, " with ", method, "\u2026"),
@@ -2452,13 +2476,13 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     removed      <- rv$steps[[idx]]
     remaining    <- rv$steps[-idx]   # steps after removal
 
-    is_extraction <- isTRUE(removed$step %in% c("select_table", "select_table_llm", "select_table_docling", "stack_pages"))
+    is_extraction <- isTRUE(removed$step %in% c("select_table", "select_table_llm", "select_table_docling", "select_table_local_model", "stack_pages"))
     lbl           <- removed$label
 
     # Only wipe the table if no other extraction step for this label remains
     if (is_extraction && !is.null(lbl)) {
       other_extract <- any(vapply(remaining, function(s)
-        isTRUE(s$step %in% c("select_table", "select_table_llm", "select_table_docling")) &&
+        isTRUE(s$step %in% c("select_table", "select_table_llm", "select_table_docling", "select_table_local_model")) &&
         identical(s$label, lbl), logical(1)))
 
       rv$steps <- remaining
@@ -3056,7 +3080,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
 
 .replace_or_append_extraction <- function(steps, label, new_step) {
   extract_types <- c("select_table", "select_table_llm", "select_table_docling",
-                     "select_struct")
+                     "select_table_local_model", "select_struct")
   idx <- which(vapply(steps, function(s)
     isTRUE(s$step %in% extract_types) && identical(s$label, label),
     logical(1)))

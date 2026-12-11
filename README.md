@@ -19,11 +19,10 @@ remotes::install_github("cathalbyrnegit/macrox")
 install.packages(c("magick", "ellmer", "validate", "shinyAce", "shinyFiles"))
 ```
 
-**Optional Python backends** (Docling for ML table detection, GLiNER2 for local NLP):
+**Optional Python backends** (LiteParse for ML table structure, GLiNER2 for local NLP):
 
 ```r
-setup_docling()   # ~2-3 GB models, one-time setup
-setup_localmodelcpu()  # LiteParse + OCRia-nano, ~60 MB, one-time setup
+setup_local_model()  # LiteParse + OCRia-nano, ~60 MB, one-time setup
 setup_gliner()    # ~500 MB model, one-time setup
 ```
 
@@ -68,8 +67,8 @@ mx_replay("report_2025.pdf", macro = "my_report")
 |---|---|
 | `bbox` | Messy PDFs, charts on same page, no Java needed |
 | `lattice` / `stream` | Clean PDFs with grid lines or aligned columns (needs Java) |
-| `docling` | Scanned PDFs, offline, ML layout detection |
-| `localmodelcpu` | Spanning headers and tightly spaced columns; small CPU-only ML model (about 60 MB, about 1.5 s/page) |
+| `docling` | *Deprecated*, use `local_model` |
+| `local_model` | Spanning headers and tightly spaced columns; small CPU-only ML model (about 60 MB, about 1.5 s/page) |
 | `llm` | Multi-level headers, irregular layouts, any provider via ellmer |
 
 ---

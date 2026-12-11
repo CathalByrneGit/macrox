@@ -107,6 +107,8 @@ If Java is not available, macrox falls back to `bbox` with a warning.
 
 ## docling — ML layout engine
 
+> **Deprecated.** Prefer [`local_model`](#local_model): it matched Docling's accuracy on our test table at about 14x the speed and about 1/30 of the install size. Docling still works and warns once per session.
+
 Uses [Docling](https://ds4sd.github.io/docling/) (IBM Research) deep learning models. Detects and extracts tables from scanned PDFs and complex multi-column layouts where positional methods fail. Runs **fully offline** after a one-time model download (~2–3 GB).
 
 ### One-time setup
@@ -131,19 +133,22 @@ close_docling()
 
 Docling caches converted pages in memory, so extracting multiple tables from the same page is fast. Call `close_docling()` when the session is complete to free memory.
 
-## `localmodelcpu`
+## `local_model` {#local_model}
 
 A small learned table-structure model (LiteParse with OCRia-nano, about 60 MB of ONNX weights) that runs on CPU as a subprocess. It predicts the cell grid, so spanning headers and closely spaced numeric columns stay separate where `bbox` merges them (the "10,443 21,997 3,753" problem). Born-digital pages are read from the PDF text layer; scans fall back to OCR.
 
 On the AIM report's calf-births table it returned all 216 numeric cells correctly in about 1.5 s per page, compared with 21 s for Docling and about 42 s for PaddleOCR on the same 4-core machine.
 
 ```{r lmc, eval = FALSE}
-setup_localmodelcpu()   # once: pip install liteparse + model (about 60 MB)
+setup_local_model()   # once: pip install liteparse + model (about 60 MB)
 
-sess |> select_table_localmodelcpu("calves", page = 9)
+sess |> select_table_local_model("calves", page = 9)
+
+# Scan a range of pages (one LiteParse call per page)
+sess |> detect_tables(pages = 8:12, method = "local_model")
 ```
 
-Multi-level headers are joined with `.`, e.g. `Calves.born.to.Beef.Bull.Male`. No reticulate is needed. If you already have `lit` on your `PATH`, or set `options(macrox.lit_path = ...)` / `MACROX_LIT`, `setup_localmodelcpu()` is not required.
+Multi-level headers are joined with `.`, e.g. `Calves.born.to.Beef.Bull.Male`. No reticulate is needed. If you already have `lit` on your `PATH`, or set `options(macrox.lit_path = ...)` / `MACROX_LIT`, `setup_local_model()` is not required.
 
 ### Docling vs LLM
 

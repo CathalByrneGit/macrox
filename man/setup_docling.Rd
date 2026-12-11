@@ -2,7 +2,7 @@
 % Please edit documentation in R/docling.R
 \name{setup_docling}
 \alias{setup_docling}
-\title{Install Docling into a Python environment}
+\title{Install Docling into a Python environment (deprecated)}
 \usage{
 setup_docling(envname = "r-macrox", pip_options = character(0))
 }
@@ -16,10 +16,12 @@ setup_docling(envname = "r-macrox", pip_options = character(0))
 Invisible \code{NULL}.
 }
 \description{
-Creates (or reuses) a Python environment and installs the \code{docling} package.
-Run once and restart R before calling \code{\link[=select_table_docling]{select_table_docling()}}.
+Deprecated: see \code{\link[=setup_local_model]{setup_local_model()}}.
 }
 \details{
+Creates (or reuses) a Python environment and installs the \code{docling} package.
+Run once and restart R before calling \code{\link[=select_table_docling]{select_table_docling()}}.
+
 On the first extraction call Docling downloads its ML models (~2-3 GB) and
 caches them locally. Subsequent calls are fully offline.
 }

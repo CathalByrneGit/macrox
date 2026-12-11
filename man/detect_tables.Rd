@@ -7,7 +7,7 @@
 detect_tables(
   sess,
   pages = NULL,
-  method = c("lattice", "stream", "docling"),
+  method = c("lattice", "stream", "local_model", "docling"),
   min_rows = 1L,
   max_header_chars = 40L
 )
@@ -17,9 +17,10 @@ detect_tables(
 
 \item{pages}{Integer vector of pages to scan. Defaults to all pages.}
 
-\item{method}{Extraction method: \code{"lattice"} (default), \code{"stream"}, or
-\code{"docling"}. Docling converts all requested pages in one pass and is
-best for scanned PDFs or complex layouts.}
+\item{method}{Extraction method: \code{"lattice"} (default), \code{"stream"},
+\code{"local_model"} (small CPU table-structure model, see
+\code{\link[=select_table_local_model]{select_table_local_model()}}; one LiteParse call per page), or the
+deprecated \code{"docling"}.}
 
 \item{min_rows}{Minimum number of data rows a table must have to be shown
 and stored. Default \code{1}. Set to \code{0} to see everything.}

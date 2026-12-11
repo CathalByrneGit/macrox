@@ -16,7 +16,9 @@
 #  Public API                                                                  #
 # --------------------------------------------------------------------------- #
 
-#' Install Docling into a Python environment
+#' Install Docling into a Python environment (deprecated)
+#'
+#' Deprecated: see [setup_local_model()].
 #'
 #' Creates (or reuses) a Python environment and installs the `docling` package.
 #' Run once and restart R before calling [select_table_docling()].
@@ -30,6 +32,7 @@
 #' @return Invisible `NULL`.
 #' @export
 setup_docling <- function(envname = "r-macrox", pip_options = character(0)) {
+  .docling_deprecated()
   if (!requireNamespace("reticulate", quietly = TRUE)) {
     cli::cli_abort(c(
       "Package {.pkg reticulate} is required.",
@@ -57,7 +60,13 @@ setup_docling <- function(envname = "r-macrox", pip_options = character(0)) {
 }
 
 
-#' Extract a table using Docling
+#' Extract a table using Docling (deprecated)
+#'
+#' @section Deprecated:
+#' Docling is deprecated. [select_table_local_model()] matched its accuracy on
+#' our test table at about 14x the speed and about 1/30 of the install size.
+#' This function still works and warns once per session; existing macros with
+#' `select_table_docling` steps keep replaying until it is removed.
 #'
 #' Converts the PDF page using Docling's ML layout pipeline and returns a
 #' clean data frame. Works fully offline after the initial one-time model
@@ -76,6 +85,7 @@ setup_docling <- function(envname = "r-macrox", pip_options = character(0)) {
 #' @return `sess` invisibly (step is recorded).
 #' @export
 select_table_docling <- function(sess, label, page, table_index = 1L) {
+  .docling_deprecated()
   .require_docling()
   .load_docling_helpers()
 
@@ -148,6 +158,19 @@ close_docling <- function() {
 # --------------------------------------------------------------------------- #
 #  Internal helpers                                                            #
 # --------------------------------------------------------------------------- #
+
+# One warning per R session; Docling still works.
+.docling_deprecated <- function() {
+  if (!isTRUE(get0("deprecation_warned", envir = .macrox_docling_env))) {
+    assign("deprecation_warned", TRUE, envir = .macrox_docling_env)
+    cli::cli_warn(c(
+      "The Docling engine is deprecated and will be removed in a future release.",
+      "i" = "Use {.fn select_table_local_model} instead: same accuracy on our test table, about 14x faster, and about 60 MB instead of 1.7 GB.",
+      "i" = "Existing macros with {.val select_table_docling} steps keep replaying until removal."
+    ))
+  }
+  invisible(NULL)
+}
 
 .require_docling <- function() {
   if (!requireNamespace("reticulate", quietly = TRUE)) {

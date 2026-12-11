@@ -1,5 +1,5 @@
 # --------------------------------------------------------------------------- #
-#  localmodelcpu extraction engine                                             #
+#  local_model extraction engine                                             #
 #                                                                              #
 #  Runs a small learned table-structure model (LiteParse + OCRia-nano, ONNX,   #
 #  CPU only, ~60 MB) as a subprocess and parses its HTML tables. Born-digital  #
@@ -14,12 +14,12 @@
 #  Public API                                                                  #
 # --------------------------------------------------------------------------- #
 
-#' Install the localmodelcpu engine
+#' Install the local_model engine
 #'
 #' Creates a private Python virtual environment, installs the `liteparse`
 #' package into it with pip, and downloads the small OCRia-nano model package
 #' (about 60 MB). Run once. The engine is then found automatically by
-#' [select_table_localmodelcpu()].
+#' [select_table_local_model()].
 #'
 #' To use an existing install instead, put `lit` on your `PATH`, or set
 #' `options(macrox.lit_path = "/path/to/lit")` or the `MACROX_LIT`
@@ -34,35 +34,35 @@
 #'   tables.
 #' @return The path to the `lit` executable, invisibly.
 #' @export
-setup_localmodelcpu <- function(python = "python3",
+setup_local_model <- function(python = "python3",
                                 pip_options = character(0),
                                 pull_model = TRUE) {
-  venv <- .lmc_venv_dir()
+  venv <- .lm_venv_dir()
   if (!dir.exists(venv)) {
     cli::cli_inform(c("i" = "Creating Python environment in {.path {venv}}..."))
     dir.create(dirname(venv), recursive = TRUE, showWarnings = FALSE)
-    .lmc_run(python, c("-m", "venv", venv), "Creating the Python environment")
+    .lm_run(python, c("-m", "venv", venv), "Creating the Python environment")
   }
 
   pip <- file.path(venv, "bin", "pip")
   cli::cli_inform(c("i" = "Installing {.pkg liteparse}..."))
-  .lmc_run(pip, c("install", "--quiet", "liteparse", pip_options),
+  .lm_run(pip, c("install", "--quiet", "liteparse", pip_options),
            "Installing liteparse")
 
-  lit <- .lmc_find_lit()
+  lit <- .lm_find_lit()
   if (is.null(lit)) cli::cli_abort("liteparse installed but `lit` was not found in {.path {venv}}.")
 
   if (isTRUE(pull_model)) {
     cli::cli_inform(c("i" = "Downloading the ocria-nano model (about 60 MB)..."))
-    .lmc_run(lit, c("models", "pull", "ocria-nano"), "Downloading ocria-nano")
+    .lm_run(lit, c("models", "pull", "ocria-nano"), "Downloading ocria-nano")
   }
 
-  cli::cli_inform(c("v" = "localmodelcpu is ready ({.path {lit}})."))
+  cli::cli_inform(c("v" = "local_model is ready ({.path {lit}})."))
   invisible(lit)
 }
 
 
-#' Extract a table with the localmodelcpu engine
+#' Extract a table with the local_model engine
 #'
 #' Parses one PDF page with LiteParse and its learned table-structure model,
 #' running on CPU. Unlike `bbox`, the model predicts the cell grid, so
@@ -73,7 +73,7 @@ setup_localmodelcpu <- function(python = "python3",
 #' Multi-level headers are flattened by joining levels with `"."`, e.g.
 #' `Calves born to Beef Bull.Male`.
 #'
-#' Requires [setup_localmodelcpu()] (or `lit` on your `PATH`).
+#' Requires [setup_local_model()] (or `lit` on your `PATH`).
 #'
 #' @param sess A `macrox_session` object.
 #' @param label Character label for the extracted table.
@@ -84,32 +84,14 @@ setup_localmodelcpu <- function(python = "python3",
 #'   `"off"` never OCRs.
 #' @return `sess` invisibly (step is recorded).
 #' @export
-select_table_localmodelcpu <- function(sess, label, page, table_index = 1L,
-                                       ocr = c("auto", "off")) {
-  ocr <- match.arg(ocr)
-  lit <- .lmc_find_lit()
-  if (is.null(lit)) {
-    cli::cli_abort(c(
-      "Could not find the {.code lit} command.",
-      "i" = "Run {.fn setup_localmodelcpu} once, or put {.code lit} on your PATH."
-    ))
-  }
-
-  out <- tempfile(fileext = ".md")
-  on.exit(unlink(out), add = TRUE)
-  args <- c("parse", shQuote(sess$path),
-            "--target-pages", as.integer(page),
-            "--format", "markdown", "-o", shQuote(out), "-q")
-  if (ocr == "off") args <- c(args, "--no-ocr")
-
-  .lmc_run(lit, args, paste0("LiteParse on page ", page))
-  md <- paste(readLines(out, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-
-  tbls <- .lmc_html_tables(md)
+select_table_local_model <- function(sess, label, page, table_index = 1L,
+                                    ocr = c("auto", "off")) {
+  ocr  <- match.arg(ocr)
+  tbls <- .lm_page_tables(sess$path, page, ocr)
   n <- length(tbls)
   if (n == 0L) {
     cli::cli_abort(c(
-      "localmodelcpu found no tables on page {page}.",
+      "local_model found no tables on page {page}.",
       "i" = "Check the page, or try {.code ocr = \"auto\"} for scanned pages."
     ))
   }
@@ -120,19 +102,19 @@ select_table_localmodelcpu <- function(sess, label, page, table_index = 1L,
     ))
   }
 
-  df <- .html_table_to_df(tbls[[idx]])
-  if (nrow(df) == 0L) cli::cli_abort("localmodelcpu returned an empty table.")
+  df <- tbls[[idx]]
+  if (nrow(df) == 0L) cli::cli_abort("local_model returned an empty table.")
 
   set_table(sess, label, df)
   record_step(sess, list(
-    step        = "select_table_localmodelcpu",
+    step        = "select_table_local_model",
     label       = label,
     page        = as.integer(page),
     table_index = as.integer(idx),
     ocr         = ocr
   ))
   cli::cli_inform(c(
-    "v" = "Table {.val {label}} extracted via localmodelcpu: {nrow(df)} × {ncol(df)}"
+    "v" = "Table {.val {label}} extracted via local_model: {nrow(df)} \u00d7 {ncol(df)}"
   ))
   invisible(sess)
 }
@@ -142,16 +124,35 @@ select_table_localmodelcpu <- function(sess, label, page, table_index = 1L,
 #  Internal helpers                                                            #
 # --------------------------------------------------------------------------- #
 
-.lmc_venv_dir <- function() {
-  file.path(tools::R_user_dir("macrox", "data"), "localmodelcpu-venv")
+# Run LiteParse on one page and return a list of data frames (one per table).
+.lm_page_tables <- function(path, page, ocr = "auto") {
+  lit <- .lm_find_lit()
+  if (is.null(lit)) {
+    cli::cli_abort(c(
+      "Could not find the {.code lit} command.",
+      "i" = "Run {.fn setup_local_model} once, or put {.code lit} on your PATH."
+    ))
+  }
+  out <- tempfile(fileext = ".md")
+  on.exit(unlink(out), add = TRUE)
+  args <- c("parse", shQuote(path), "--target-pages", as.integer(page),
+            "--format", "markdown", "-o", shQuote(out), "-q")
+  if (identical(ocr, "off")) args <- c(args, "--no-ocr")
+  .lm_run(lit, args, paste0("LiteParse on page ", page))
+  md <- paste(readLines(out, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  lapply(.lm_html_tables(md), .html_table_to_df)
 }
 
-.lmc_find_lit <- function() {
+.lm_venv_dir <- function() {
+  file.path(tools::R_user_dir("macrox", "data"), "local-model-venv")
+}
+
+.lm_find_lit <- function() {
   cands <- c(
     getOption("macrox.lit_path"),
     Sys.getenv("MACROX_LIT", unset = NA),
-    file.path(.lmc_venv_dir(), "bin", "lit"),
-    file.path(.lmc_venv_dir(), "Scripts", "lit.exe"),
+    file.path(.lm_venv_dir(), "bin", "lit"),
+    file.path(.lm_venv_dir(), "Scripts", "lit.exe"),
     unname(Sys.which("lit"))
   )
   cands <- cands[!is.na(cands) & nzchar(cands)]
@@ -159,7 +160,7 @@ select_table_localmodelcpu <- function(sess, label, page, table_index = 1L,
   if (length(hit)) hit[[1]] else NULL
 }
 
-.lmc_run <- function(cmd, args, what) {
+.lm_run <- function(cmd, args, what) {
   res <- suppressWarnings(system2(cmd, args, stdout = TRUE, stderr = TRUE))
   status <- attr(res, "status") %||% 0L
   if (!identical(as.integer(status), 0L)) {
@@ -172,7 +173,7 @@ select_table_localmodelcpu <- function(sess, label, page, table_index = 1L,
 }
 
 # All <table>...</table> blocks in a LiteParse markdown string.
-.lmc_html_tables <- function(md) {
+.lm_html_tables <- function(md) {
   m <- gregexpr("(?s)<table.*?</table>", md, perl = TRUE)
   regmatches(md, m)[[1]]
 }

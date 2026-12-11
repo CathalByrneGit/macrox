@@ -2,7 +2,7 @@
 % Please edit documentation in R/docling.R
 \name{select_table_docling}
 \alias{select_table_docling}
-\title{Extract a table using Docling}
+\title{Extract a table using Docling (deprecated)}
 \usage{
 select_table_docling(sess, label, page, table_index = 1L)
 }
@@ -20,13 +20,22 @@ page (default 1).}
 \code{sess} invisibly (step is recorded).
 }
 \description{
+Extract a table using Docling (deprecated)
+}
+\section{Deprecated}{
+
+Docling is deprecated. \code{\link[=select_table_local_model]{select_table_local_model()}} matched its accuracy on
+our test table at about 14x the speed and about 1/30 of the install size.
+This function still works and warns once per session; existing macros with
+\code{select_table_docling} steps keep replaying until it is removed.
+
 Converts the PDF page using Docling's ML layout pipeline and returns a
 clean data frame. Works fully offline after the initial one-time model
 download; handles scanned PDFs and complex layouts where \code{bbox} fails.
-}
-\details{
+
 Docling converts the target page the first time it is called and caches
 the result in the Python session, so repeated calls for different tables
 on the same page do not re-run the conversion pipeline. Call
 \code{\link[=close_docling]{close_docling()}} to release the cache when done.
 }
+

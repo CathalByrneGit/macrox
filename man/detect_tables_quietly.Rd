@@ -7,7 +7,7 @@
 detect_tables_quietly(
   path,
   pages = NULL,
-  method = c("lattice", "stream", "docling"),
+  method = c("lattice", "stream", "local_model", "docling"),
   min_rows = 1L,
   max_header_chars = 40L
 )
