@@ -574,6 +574,59 @@ model download.</p>
 <div class="sourceCode" id="cb15"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a><span class="fu">setup_gliner</span>()   <span class="co"># downloads the model into a managed virtualenv (~500 MB)</span></span>
 <span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a><span class="co"># Restart R before first use</span></span></code></pre></div>
 </div>
+<div id="choosing-a-model" class="section level3">
+<h3>Choosing a model</h3>
+<p>Pass <code>gliner_model</code> to <code>select_item()</code>,
+<code>select_items_batch()</code> or <code>select_struct()</code>:</p>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Parameters</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>fastino/gliner2-base-v1</code></td>
+<td>205M</td>
+<td>The default.</td>
+</tr>
+<tr class="even">
+<td><code>fastino/gliner2-large-v1</code></td>
+<td>340M</td>
+<td>Slower, aimed at higher accuracy.</td>
+</tr>
+<tr class="odd">
+<td><code>fastino/gliner2.5-small-v1</code></td>
+<td>74M</td>
+<td>The fastest. About 3.5 times faster than base on CPU in our small
+test, but less reliable on harder fields, so check it on your
+documents.</td>
+</tr>
+<tr class="even">
+<td><code>fastino/gliner2.5-base-v1</code></td>
+<td>194M</td>
+<td>The 2.5 equivalent of base, with no span-length limit.</td>
+</tr>
+<tr class="odd">
+<td><code>fastino/gliner2.5-multi-v1</code></td>
+<td>287M</td>
+<td>Multilingual.</td>
+</tr>
+</tbody>
+</table>
+<p>The GLiNER2.5 models are loaded through the same calls, so nothing
+else changes. They need <code>gliner2</code> 2.2.0 or newer, which
+<code>setup_gliner()</code> installs. These models extract fields from
+prose. They are not table readers: use <code>local_model</code> for
+tables.</p>
+</div>
 <div id="single-fields" class="section level3">
 <h3>Single fields</h3>
 <div class="sourceCode" id="cb16"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">select_item</span>(<span class="st">&quot;invoice_number&quot;</span>,</span>
@@ -626,7 +679,7 @@ tables that GLiNER handles better than tabulapdf:</p>
 <span id="cb18-7"><a href="#cb18-7" tabindex="-1"></a>  ),</span>
 <span id="cb18-8"><a href="#cb18-8" tabindex="-1"></a>  <span class="at">list_fields  =</span> <span class="fu">character</span>(<span class="dv">0</span>),             <span class="co"># none in this case</span></span>
 <span id="cb18-9"><a href="#cb18-9" tabindex="-1"></a>  <span class="at">page         =</span> <span class="dv">2</span><span class="dt">L</span>,</span>
-<span id="cb18-10"><a href="#cb18-10" tabindex="-1"></a>  <span class="at">gliner_model =</span> <span class="st">&quot;fastino/gliner2-base-v1&quot;</span> <span class="co"># or &quot;-large-v1&quot; for better accuracy</span></span>
+<span id="cb18-10"><a href="#cb18-10" tabindex="-1"></a>  <span class="at">gliner_model =</span> <span class="st">&quot;fastino/gliner2-base-v1&quot;</span> <span class="co"># or &quot;-large-v1&quot;, or &quot;fastino/gliner2.5-small-v1&quot; for speed</span></span>
 <span id="cb18-11"><a href="#cb18-11" tabindex="-1"></a>)</span>
 <span id="cb18-12"><a href="#cb18-12" tabindex="-1"></a></span>
 <span id="cb18-13"><a href="#cb18-13" tabindex="-1"></a><span class="co"># Convert raw records to a data frame (includes per-field confidence scores)</span></span>

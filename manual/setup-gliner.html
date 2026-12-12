@@ -54,7 +54,11 @@ it is ready for <code><a href="select-item.html">select_item()</a></code> calls 
 <td>
 <p>Pre-trained model identifier (HuggingFace repo).  Defaults to
 the 205M base model <code>"fastino/gliner2-base-v1"</code>.  The 340M large variant
-is <code>"fastino/gliner2-large-v1"</code>.</p>
+is <code>"fastino/gliner2-large-v1"</code>.  The GLiNER2.5 family, which has no
+span-length limit, is <code>"fastino/gliner2.5-small-v1"</code> (74M, about 3.5x
+faster than base on CPU in our test), <code>"fastino/gliner2.5-base-v1"</code> (194M)
+and <code>"fastino/gliner2.5-multi-v1"</code> (287M, multilingual).  GLiNER2.5 needs
+<code>gliner2</code> 2.2.0 or newer, which this function installs.</p>
 </td></tr>
 <tr><td><code>envname</code></td>
 <td>

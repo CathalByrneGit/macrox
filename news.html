@@ -35,6 +35,7 @@
 <ul>
 <li><a href="#sec:new">New</a></li>
 <li><a href="#sec:shiny-app">Shiny app</a></li>
+<li><a href="#sec:gliner">GLiNER</a></li>
 <li><a href="#sec:removed">Removed</a></li>
 </ul>
 </li>
@@ -68,6 +69,15 @@ to one blocking page at a time.</li>
 <li>Fixed: the whole Extract panel re-rendered on every page change, resetting the
 method, label and other inputs to their defaults. They now persist.</li>
 <li>The extraction preview scrolls with a sticky header instead of paging.</li>
+</ul>
+<h3 id="sec:gliner" class="unnumbered">GLiNER</h3>
+<ul>
+<li>GLiNER2.5 models (<code>fastino/gliner2.5-small-v1</code>, <code>-base-v1</code>, <code>-multi-v1</code>) can be
+used wherever a <code>gliner_model</code> is accepted, and are offered in the app’s GLiNER
+model menus. The loader now uses <code>AutoExtractor</code>, which also loads the existing
+<code>gliner2-*-v1</code> models, and falls back to the old class on older <code>gliner2</code>
+versions. <code>setup_gliner()</code> now installs <code>gliner2[local]&gt;=2.2.0</code>. The default
+model is unchanged.</li>
 </ul>
 <h3 id="sec:removed" class="unnumbered">Removed</h3>
 <ul>

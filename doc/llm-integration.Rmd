@@ -250,6 +250,20 @@ setup_gliner()   # downloads the model into a managed virtualenv (~500 MB)
 # Restart R before first use
 ```
 
+### Choosing a model
+
+Pass `gliner_model` to `select_item()`, `select_items_batch()` or `select_struct()`:
+
+| Model | Parameters | Notes |
+|---|---|---|
+| `fastino/gliner2-base-v1` | 205M | The default. |
+| `fastino/gliner2-large-v1` | 340M | Slower, aimed at higher accuracy. |
+| `fastino/gliner2.5-small-v1` | 74M | The fastest. About 3.5 times faster than base on CPU in our small test, but less reliable on harder fields, so check it on your documents. |
+| `fastino/gliner2.5-base-v1` | 194M | The 2.5 equivalent of base, with no span-length limit. |
+| `fastino/gliner2.5-multi-v1` | 287M | Multilingual. |
+
+The GLiNER2.5 models are loaded through the same calls, so nothing else changes. They need `gliner2` 2.2.0 or newer, which `setup_gliner()` installs. These models extract fields from prose. They are not table readers: use `local_model` for tables.
+
 ### Single fields
 
 ```{r gliner-item}
@@ -306,7 +320,7 @@ sess |> select_struct("line_items",
   ),
   list_fields  = character(0),             # none in this case
   page         = 2L,
-  gliner_model = "fastino/gliner2-base-v1" # or "-large-v1" for better accuracy
+  gliner_model = "fastino/gliner2-base-v1" # or "-large-v1", or "fastino/gliner2.5-small-v1" for speed
 )
 
 # Convert raw records to a data frame (includes per-field confidence scores)
