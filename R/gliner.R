@@ -2,10 +2,20 @@
 #  GLiNER2 backend for select_item()                                          #
 #                                                                              #
 #  GLiNER2 is a 205–340M parameter local NLP model that extracts structured   #
-#  fields from text without any API call.  It runs on CPU.                    #
+#  fields from text without any API call.  It runs on CPU. The GLiNER2.5     #
+#  family (74M, 194M and 287M) uses the same calls and is loaded the same way.#
 # --------------------------------------------------------------------------- #
 
 .macrox_gliner_env <- new.env(parent = emptyenv())
+
+# Model choices offered in the app and documented for `gliner_model`.
+.gliner_models <- c(
+  "Base (205M)"              = "fastino/gliner2-base-v1",
+  "Large (340M)"             = "fastino/gliner2-large-v1",
+  "2.5 Small (74M, fastest)" = "fastino/gliner2.5-small-v1",
+  "2.5 Base (194M)"          = "fastino/gliner2.5-base-v1",
+  "2.5 Multilingual (287M)"  = "fastino/gliner2.5-multi-v1"
+)
 
 
 #' Install GLiNER2 in the macrox Python environment
@@ -15,7 +25,11 @@
 #'
 #' @param model Pre-trained model identifier (HuggingFace repo).  Defaults to
 #'   the 205M base model `"fastino/gliner2-base-v1"`.  The 340M large variant
-#'   is `"fastino/gliner2-large-v1"`.
+#'   is `"fastino/gliner2-large-v1"`.  The GLiNER2.5 family, which has no
+#'   span-length limit, is `"fastino/gliner2.5-small-v1"` (74M, about 3.5x
+#'   faster than base on CPU in our test), `"fastino/gliner2.5-base-v1"` (194M)
+#'   and `"fastino/gliner2.5-multi-v1"` (287M, multilingual).  GLiNER2.5 needs
+#'   `gliner2` 2.2.0 or newer, which this function installs.
 #' @param envname Python virtual environment name (default `"r-macrox"`).
 #' @param pip_options Additional pip install options (character vector).
 #' @return `NULL` invisibly.
@@ -31,7 +45,7 @@ setup_gliner <- function(model       = "fastino/gliner2-base-v1",
   }
   cli::cli_inform(c("i" = "Installing GLiNER2 \u2014 this downloads ~500MB on first run..."))
   reticulate::py_install(
-    "gliner2[local]",
+    "gliner2[local]>=2.2.0",
     envname     = envname,
     pip         = TRUE,
     pip_options = pip_options

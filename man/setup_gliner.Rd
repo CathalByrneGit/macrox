@@ -13,7 +13,11 @@ setup_gliner(
 \arguments{
 \item{model}{Pre-trained model identifier (HuggingFace repo).  Defaults to
 the 205M base model \code{"fastino/gliner2-base-v1"}.  The 340M large variant
-is \code{"fastino/gliner2-large-v1"}.}
+is \code{"fastino/gliner2-large-v1"}.  The GLiNER2.5 family, which has no
+span-length limit, is \code{"fastino/gliner2.5-small-v1"} (74M, about 3.5x
+faster than base on CPU in our test), \code{"fastino/gliner2.5-base-v1"} (194M)
+and \code{"fastino/gliner2.5-multi-v1"} (287M, multilingual).  GLiNER2.5 needs
+\code{gliner2} 2.2.0 or newer, which this function installs.}
 
 \item{envname}{Python virtual environment name (default \code{"r-macrox"}).}
 

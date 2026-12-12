@@ -39,7 +39,9 @@
 #'   (default 120).
 #' @param gliner_model GLiNER2 model name (HuggingFace repo).  Only used when
 #'   `backend = "gliner"`.  Default `"fastino/gliner2-base-v1"` (205M
-#'   params); use `"fastino/gliner2-large-v1"` for higher accuracy.
+#'   params); use `"fastino/gliner2-large-v1"` for higher accuracy, or a
+#'   GLiNER2.5 model (`"fastino/gliner2.5-small-v1"`, `"-base-v1"`,
+#'   `"-multi-v1"`).  See [setup_gliner()].
 #' @param all_matches Logical; only used when `backend = "gliner"`.  If `TRUE`,
 #'   return every occurrence of the entity found in the text as a character
 #'   vector instead of just the first match.  Default `FALSE`.
@@ -250,7 +252,8 @@ select_item <- function(sess, label, prompt,
 #'   `"numeric"`, `"integer"`, `"date:<fmt>"` (e.g. `"date:%d/%m/%Y"`).
 #' @param gliner_model GLiNER2 model identifier.  Default
 #'   `"fastino/gliner2-base-v1"` (205M); use `"fastino/gliner2-large-v1"` for
-#'   higher accuracy.
+#'   higher accuracy, or a GLiNER2.5 model such as
+#'   `"fastino/gliner2.5-small-v1"` (see [setup_gliner()]).
 #' @param all_matches If `TRUE`, return every occurrence found per label as a
 #'   character vector.  Labels listed in `cast` are still applied element-wise.
 #'   Default `FALSE`.

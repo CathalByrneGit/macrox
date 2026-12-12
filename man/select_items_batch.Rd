@@ -29,7 +29,8 @@ fields default to \code{"character"}.  Supported types: \code{"character"},
 
 \item{gliner_model}{GLiNER2 model identifier.  Default
 \code{"fastino/gliner2-base-v1"} (205M); use \code{"fastino/gliner2-large-v1"} for
-higher accuracy.}
+higher accuracy, or a GLiNER2.5 model such as
+\code{"fastino/gliner2.5-small-v1"} (see \code{\link[=setup_gliner]{setup_gliner()}}).}
 
 \item{all_matches}{If \code{TRUE}, return every occurrence found per label as a
 character vector.  Labels listed in \code{cast} are still applied element-wise.
