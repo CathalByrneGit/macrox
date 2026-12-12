@@ -28,6 +28,15 @@
   method, label and other inputs to their defaults. They now persist.
 * The extraction preview scrolls with a sticky header instead of paging.
 
+## GLiNER
+
+* GLiNER2.5 models (`fastino/gliner2.5-small-v1`, `-base-v1`, `-multi-v1`) can be
+  used wherever a `gliner_model` is accepted, and are offered in the app's GLiNER
+  model menus. The loader now uses `AutoExtractor`, which also loads the existing
+  `gliner2-*-v1` models, and falls back to the old class on older `gliner2`
+  versions. `setup_gliner()` now installs `gliner2[local]>=2.2.0`. The default
+  model is unchanged.
+
 ## Removed
 
 * The Docling engine is removed: `select_table_docling()`, `setup_docling()`

@@ -306,3 +306,12 @@ test_that("export_json() omits steps by default", {
   parsed <- jsonlite::fromJSON(json)
   expect_true(is.null(parsed$steps))
 })
+
+test_that(".gliner_models lists the 2.5 family and keeps the default first", {
+  m <- macrox:::.gliner_models
+  expect_true(all(grepl("^fastino/gliner2(\\.5)?-[a-z]+-v1$", m)))
+  expect_equal(unname(m[1]), "fastino/gliner2-base-v1")
+  expect_true(all(c("fastino/gliner2.5-small-v1", "fastino/gliner2.5-base-v1",
+                    "fastino/gliner2.5-multi-v1") %in% m))
+  expect_false(anyDuplicated(m) > 0)
+})

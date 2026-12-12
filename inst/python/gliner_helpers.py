@@ -11,16 +11,31 @@ _gliner_model_name = None
 
 
 def gliner_setup(model_name="fastino/gliner2-base-v1"):
-    """Load a GLiNER2 model into memory."""
+    """Load a GLiNER2 / GLiNER2.5 model into memory.
+
+    AutoExtractor reads the checkpoint's `architecture` field and builds the
+    right model: the span model for gliner2-*-v1 and the boundary model for
+    gliner2.5-*-v1. The older GLiNER2.from_pretrained() only handles the span
+    checkpoints, so it is used only when the installed gliner2 predates
+    AutoExtractor.
+    """
     global _gliner_model, _gliner_model_name
     try:
-        from gliner2 import GLiNER2
+        import gliner2
     except ImportError:
         raise ImportError(
             "gliner2 is not installed. "
             "Run macrox::setup_gliner() to install it."
         )
-    _gliner_model = GLiNER2.from_pretrained(model_name)
+    loader = getattr(gliner2, "AutoExtractor", None)
+    if loader is None:
+        if "gliner2.5" in model_name:
+            raise ImportError(
+                "GLiNER2.5 models need a newer gliner2 package "
+                "(AutoExtractor). Re-run macrox::setup_gliner() to upgrade it."
+            )
+        loader = gliner2.GLiNER2
+    _gliner_model = loader.from_pretrained(model_name)
     _gliner_model_name = model_name
 
 

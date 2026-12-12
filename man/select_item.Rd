@@ -61,7 +61,9 @@ package installed via \code{\link[=setup_gliner]{setup_gliner()}}).}
 
 \item{gliner_model}{GLiNER2 model name (HuggingFace repo).  Only used when
 \code{backend = "gliner"}.  Default \code{"fastino/gliner2-base-v1"} (205M
-params); use \code{"fastino/gliner2-large-v1"} for higher accuracy.}
+params); use \code{"fastino/gliner2-large-v1"} for higher accuracy, or a
+GLiNER2.5 model (\code{"fastino/gliner2.5-small-v1"}, \code{"-base-v1"},
+\code{"-multi-v1"}).  See \code{\link[=setup_gliner]{setup_gliner()}}.}
 
 \item{all_matches}{Logical; only used when \code{backend = "gliner"}.  If \code{TRUE},
 return every occurrence of the entity found in the text as a character
