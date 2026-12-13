@@ -670,6 +670,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
 # --------------------------------------------------------------------------- #
 
 .mx_app_server <- function(input, output, session) {
+  req <- shiny::req   # shiny is only suggested, so it is not attached
 
   rv <- shiny::reactiveValues(
     pdf_path        = NULL,
