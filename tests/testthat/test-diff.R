@@ -144,3 +144,10 @@ test_that("print.macrox_diff() shows file names and table statuses", {
   expect_true(any(grepl("changed", out)))
   expect_true(any(grepl("rows:", out)))
 })
+
+test_that("print.macrox_diff is registered as an S3 method for users", {
+  # Tests run inside the package namespace, where dispatch finds the method
+  # even if it is not registered, so check the registration itself.
+  reg <- getNamespaceInfo("macrox", "S3methods")
+  expect_true(any(reg[, 1] == "print" & reg[, 2] == "macrox_diff"))
+})

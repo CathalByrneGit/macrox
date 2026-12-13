@@ -1,4 +1,4 @@
-# macrox (development version)
+# macrox 0.1.0
 
 ## New
 
@@ -36,6 +36,19 @@
   `gliner2-*-v1` models, and falls back to the old class on older `gliner2`
   versions. `setup_gliner()` now installs `gliner2[local]>=2.2.0`. The default
   model is unchanged.
+
+## Fixes
+
+* `print()` of a `diff_replay()` result showed a raw list for anyone using the
+  installed package, because the `print.macrox_diff` method was not registered.
+* `mx_profile()` reported no tables on every page whenever tabulapdf was
+  installed: it called `tabulapdf::extract_tables()` with `method = ...` (invalid
+  there) and an undefined `file`, and the resulting error was swallowed.
+* `validate_macro()` had the same `method = ...` problem, so it reported a false
+  "table_index N but only 0 table(s)" for steps without an area. It now counts
+  tables with each step's own `lattice`/`stream` method, and skips the count for
+  other methods or when tabulapdf is not installed.
+* The Shiny server functions no longer rely on shiny being attached.
 
 ## Removed
 
