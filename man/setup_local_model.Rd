@@ -35,3 +35,30 @@ To use an existing install instead, put \code{lit} on your \code{PATH}, or set
 \code{options(macrox.lit_path = "/path/to/lit")} or the \code{MACROX_LIT}
 environment variable.
 }
+\section{Model licence}{
+
+The code that runs the model (LiteParse) is Apache-2.0, but the OCRia-nano
+model it downloads is \strong{not} covered by macrox's MIT licence. It is
+licensed by LlamaIndex under the "OCRia-nano-1 Model License", a modified
+Open RAIL-M. In summary, you may not use it:
+\itemize{
+\item for any purpose if you, your employer or an entity you are affiliated with
+had more than US$2 million gross revenue in the prior year, or has raised
+more than US$2 million in funding, \strong{unless} your use is personal or for
+"Research Purposes" (non-commercial research, teaching and study;
+evaluating or benchmarking the model; or internal research that does not
+put the model or its output into a product, service or business workflow);
+\item to provide, or as part of, a "Competing Service" (document parsing, OCR or
+table extraction that competes with LlamaIndex's products), whatever your
+size, except for research.
+}
+
+A port of the licensed code to another language is a derivative that must
+carry the same licence. macrox does not bundle the model: it is downloaded
+from LlamaIndex, and a copy of the licence is saved next to it (in the
+\code{liteparse/models/ocria-nano} folder of LiteParse's cache). This is a
+summary, not legal advice: read the licence, and contact LlamaIndex
+(\url{https://www.llamaindex.ai/contact}) about commercial use. Without the
+model, LiteParse falls back to Tesseract, which is weaker on tables.
+}
+

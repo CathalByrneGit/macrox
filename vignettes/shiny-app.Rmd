@@ -86,7 +86,7 @@ The **method** controls *how* the table is read:
 
 ### Let the model find the tables
 
-With the `local_model` method selected, macrox can find tables for you instead of asking you to draw a box.
+With the `local_model` method selected, macrox can find tables for you instead of asking you to draw a box. The model it uses has its own licence, which limits use by larger organisations and in competing services; see `?setup_local_model` before relying on it.
 
 ```{r shot-local-model, echo = FALSE, eval = TRUE, fig.alt = "The Extract tab on page 9 with local_model selected. A dashed amber box numbered 1 outlines the calf births table on the page. Beside it, a card reads Table 1, 27 by 9, with Area and Use buttons, and below it a progress bar and page chips p.9, p.10, p.12 show a scan of the whole document."}
 shot("app-local-model.png")
