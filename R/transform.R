@@ -22,9 +22,9 @@ rename_columns <- function(sess, table, mapping) {
     mapping <- mapping[present]
   }
 
-  if (length(mapping) > 0) {
-    idx            <- match(names(mapping), names(df))
-    names(df)[idx] <- unname(mapping)
+  if (length(mapping) > 0L) {
+    # dplyr::rename() reads new = old; macrox mappings are old = new
+    df <- dplyr::rename(df, dplyr::any_of(stats::setNames(names(mapping), unname(mapping))))
     set_table(sess, table, df)
   }
 
@@ -113,19 +113,17 @@ cast_types <- function(sess, table, types) {
 #' @export
 filter_rows <- function(sess, table, exclude_where) {
   df   <- get_table(sess, table)
-  mask <- tryCatch(
-    eval(parse(text = exclude_where), envir = df),
-    error = function(e) cli::cli_abort(
-      "Expression {.code {exclude_where}} failed: {conditionMessage(e)}"
-    )
+  cond <- .user_expr(exclude_where)
+  n0   <- nrow(df)
+
+  # `coalesce(cond, FALSE)`: a row whose condition is NA is kept, not dropped
+  df <- tryCatch(
+    dplyr::filter(df, !dplyr::coalesce(!!cond, FALSE)),
+    error = function(e) {
+      msg <- .msg_of(e)
+      cli::cli_abort("Expression {.code {exclude_where}} failed: {msg}")
+    }
   )
-
-  if (!is.logical(mask) || length(mask) != nrow(df)) {
-    cli::cli_abort("Expression must return a logical vector of length {nrow(df)}.")
-  }
-
-  n_removed <- sum(mask, na.rm = TRUE)
-  df        <- df[!mask, , drop = FALSE]
   rownames(df) <- NULL
   set_table(sess, table, df)
 
@@ -135,8 +133,24 @@ filter_rows <- function(sess, table, exclude_where) {
     exclude_where = exclude_where
   ))
 
+  n_removed <- n0 - nrow(df)
   cli::cli_inform(c("v" = "Removed {n_removed} row{?s} from {.val {table}}"))
   invisible(sess)
+}
+
+# dplyr wraps the useful part of an error in its `parent`.
+.msg_of <- function(e) conditionMessage(if (!is.null(e$parent)) e$parent else e)
+
+# Parse an expression string from a macro into a quosure that sees the table's
+# columns (data masking) and, like the old eval(), the global environment.
+.user_expr <- function(code) {
+  expr <- tryCatch(
+    rlang::parse_expr(code),
+    error = function(e) cli::cli_abort(
+      "Could not parse {.code {code}}: {conditionMessage(e)}"
+    )
+  )
+  rlang::new_quosure(expr, rlang::global_env())
 }
 
 
@@ -230,17 +244,14 @@ preview_all <- function(sess, n = 6) {
 #' @export
 add_column <- function(sess, table, name, expr) {
   df <- get_table(sess, table)
-  result <- tryCatch(
-    eval(parse(text = expr), envir = df),
-    error = function(e) cli::cli_abort(
-      "Expression {.code {expr}} failed: {conditionMessage(e)}"
-    )
+  q  <- .user_expr(expr)
+  df <- tryCatch(
+    dplyr::mutate(df, !!!stats::setNames(list(q), name)),
+    error = function(e) {
+      msg <- .msg_of(e)
+      cli::cli_abort("Expression {.code {expr}} failed: {msg}")
+    }
   )
-  if (length(result) == 1L) result <- rep(result, nrow(df))
-  if (length(result) != nrow(df)) {
-    cli::cli_abort("Expression must return length 1 or {nrow(df)}, got {length(result)}.")
-  }
-  df[[name]] <- result
   set_table(sess, table, df)
   record_step(sess, list(step = "add_column", table = table,
                           name = name, expr = expr))
@@ -255,33 +266,33 @@ add_column <- function(sess, table, name, expr) {
 
 #' Row-bind multiple extracted tables into one
 #'
-#' Useful after batch replay to combine monthly or regional tables that share
-#' the same schema.
+#' Useful after batch replay to combine monthly or regional tables. Wraps
+#' [dplyr::bind_rows()]: columns are matched by name and any a table lacks are
+#' filled with `NA`. Columns with the same name must have compatible types, so
+#' use [cast_types()] first if one table read a column as text.
 #'
 #' @param sess A `macrox_session` object.
 #' @param label Label for the combined output table.
 #' @param tables Character vector of existing table labels to stack.
-#' @param .fill Fill missing columns with `NA` when schemas differ
-#'   (default `FALSE`).
 #' @return `sess` invisibly (step is recorded).
 #' @export
-stack_tables <- function(sess, label, tables, .fill = FALSE) {
+stack_tables <- function(sess, label, tables) {
   dfs <- lapply(tables, function(l) get_table(sess, l))
 
-  if (.fill) {
-    all_cols <- unique(unlist(lapply(dfs, names)))
-    dfs <- lapply(dfs, function(df) {
-      missing <- setdiff(all_cols, names(df))
-      for (col in missing) df[[col]] <- NA
-      df[all_cols]
-    })
-  }
-
-  combined        <- do.call(rbind, dfs)
+  combined <- tryCatch(
+    dplyr::bind_rows(dfs),
+    error = function(e) {
+      msg <- .msg_of(e)
+      cli::cli_abort(c(
+        "Could not stack the tables: {msg}",
+        "i" = "Use {.fn cast_types} to give the clashing column the same type in every table."
+      ))
+    }
+  )
+  combined <- as.data.frame(combined)
   rownames(combined) <- NULL
   set_table(sess, label, combined)
-  record_step(sess, list(step = "stack_tables", label = label,
-                          tables = tables, .fill = .fill))
+  record_step(sess, list(step = "stack_tables", label = label, tables = tables))
   cli::cli_inform(c(
     "v" = "Stacked {length(tables)} table{?s} into {.val {label}}: {nrow(combined)} rows"
   ))
@@ -295,31 +306,34 @@ stack_tables <- function(sess, label, tables, .fill = FALSE) {
 
 #' Join two extracted tables
 #'
-#' Wraps `base::merge()` and records the step so it replays automatically.
+#' Wraps the `dplyr` joins and records the step so it replays automatically.
+#' Rows keep the order of `left`; columns present in both tables that are not
+#' in `by` get `.x` and `.y` suffixes.
 #'
 #' @param sess A `macrox_session` object.
 #' @param label Label for the merged output table.
 #' @param left Label of the left table.
 #' @param right Label of the right table.
-#' @param by Character vector of column names to join on.
-#' @param all Logical; `FALSE` (default) = inner join, `TRUE` = full outer.
-#' @param all.x Left join when `TRUE`.
-#' @param all.y Right join when `TRUE`.
+#' @param by Character vector of column names to join on. Use a named vector,
+#'   `c(left_col = "right_col")`, when the names differ.
+#' @param type `"inner"` (default), `"left"`, `"right"` or `"full"`.
 #' @return `sess` invisibly (step is recorded).
 #' @export
 merge_tables <- function(sess, label, left, right, by,
-                          all = FALSE, all.x = FALSE, all.y = FALSE) {
+                         type = c("inner", "left", "right", "full")) {
+  type     <- match.arg(type)
   df_left  <- get_table(sess, left)
   df_right <- get_table(sess, right)
-  combined <- merge(df_left, df_right, by = by,
-                    all = all, all.x = all.x, all.y = all.y)
+  join <- switch(type,
+    inner = dplyr::inner_join, left = dplyr::left_join,
+    right = dplyr::right_join, full = dplyr::full_join)
+  combined <- as.data.frame(join(df_left, df_right, by = by))
   rownames(combined) <- NULL
   set_table(sess, label, combined)
   record_step(sess, list(step = "merge_tables", label = label,
-                          left = left, right = right, by = by,
-                          all = all, all.x = all.x, all.y = all.y))
+                          left = left, right = right, by = by, type = type))
   cli::cli_inform(c(
-    "v" = "Merged {.val {left}} + {.val {right}} into {.val {label}}: {nrow(combined)} rows"
+    "v" = "Joined {.val {left}} + {.val {right}} ({type}) into {.val {label}}: {nrow(combined)} rows"
   ))
   invisible(sess)
 }
@@ -331,7 +345,8 @@ merge_tables <- function(sess, label, left, right, by,
 
 #' Forward-fill blank or NA cells in specified columns
 #'
-#' Fills each blank or `NA` cell downward from the last non-blank value.
+#' Fills each blank or `NA` cell downward from the last non-blank value, using
+#' [tidyr::fill()]. Whitespace-only text counts as blank.
 #' Useful when merged header cells in government PDFs leave empty values in
 #' rows below the merged cell boundary.
 #'
@@ -355,21 +370,18 @@ fill_down <- function(sess, table, cols = NULL) {
     }
   }
 
-  for (col in target_cols) df[[col]] <- .ffill(df[[col]])
+  # tidyr::fill() fills NA only, so turn blank text into NA first
+  for (col in target_cols) {
+    x <- df[[col]]
+    if (is.character(x)) x[!is.na(x) & trimws(x) == ""] <- NA_character_
+    df[[col]] <- x
+  }
+  df <- as.data.frame(tidyr::fill(df, dplyr::all_of(target_cols), .direction = "down"))
 
   set_table(sess, table, df)
   record_step(sess, list(step = "fill_down", table = table, cols = target_cols))
   cli::cli_inform(c("v" = "Forward-filled {length(target_cols)} column{?s} in {.val {table}}"))
   invisible(sess)
-}
-
-.ffill <- function(x) {
-  last_good <- if (is.character(x)) NA_character_ else NA
-  for (i in seq_along(x)) {
-    is_blank <- is.na(x[i]) || (is.character(x[i]) && trimws(x[i]) == "")
-    if (is_blank) x[i] <- last_good else last_good <- x[i]
-  }
-  x
 }
 
 
@@ -494,46 +506,30 @@ clean_numbers_df <- function(df, cols = NULL,
 #  split_column()                                                              #
 # --------------------------------------------------------------------------- #
 
-#' Split one column of a data frame into several
-#'
-#' The data-frame counterpart of [split_column()]: it takes a data frame and
-#' returns a data frame, with no session and no recorded step.
-#'
-#' @inheritParams split_column
-#' @param df A data frame.
-#' @return `df` with `col` replaced (or, with `keep = TRUE`, followed) by the
-#'   new columns named in `into`.
-#' @export
-split_column_df <- function(df, col, into, sep = "\\s+", keep = FALSE) {
+# Split `col` into the columns named in `into` with tidyr::separate(). The cell
+# text is trimmed first so leading whitespace does not create an empty piece;
+# short cells are padded with NA and long ones truncated. The new columns take
+# the place of the original (which is kept, unchanged, when `keep = TRUE`).
+.split_column_df <- function(df, col, into, sep = "\\s+", keep = FALSE) {
   if (!(col %in% names(df)))
     cli::cli_abort("Column {.val {col}} not found.")
   if (length(into) < 2L)
     cli::cli_abort("{.arg into} must name at least 2 columns.")
 
-  n      <- length(into)
-  pieces <- strsplit(as.character(df[[col]]), sep)
-  pieces <- lapply(pieces, function(x) {
-    x        <- x[nchar(trimws(x)) > 0L]
-    length(x) <- n
-    x
-  })
-  new_cols           <- as.data.frame(do.call(rbind, pieces), stringsAsFactors = FALSE)
-  names(new_cols)    <- make.names(into, unique = TRUE)
-  rownames(new_cols) <- NULL
-
-  pos   <- match(col, names(df))
-  left  <- if (pos > 1L) df[, seq_len(pos - 1L), drop = FALSE] else NULL
-  orig  <- if (isTRUE(keep)) df[, col, drop = FALSE] else NULL
-  right <- if (pos < ncol(df)) df[, seq(pos + 1L, ncol(df)), drop = FALSE] else NULL
-  df_new <- do.call(cbind, Filter(Negate(is.null), list(left, orig, new_cols, right)))
-  rownames(df_new) <- NULL
-  df_new
+  tmp <- df
+  tmp[[col]] <- trimws(as.character(df[[col]]))
+  out <- tidyr::separate(tmp, dplyr::all_of(col), into = into, sep = sep,
+                         remove = !isTRUE(keep), fill = "right", extra = "drop")
+  if (isTRUE(keep)) out[[col]] <- df[[col]]
+  out <- as.data.frame(out)
+  rownames(out) <- NULL
+  out
 }
 
 #' Split one column into several by a separator
 #'
 #' Splits each cell in `col` on `sep` (a regex) and stores the resulting
-#' pieces in new columns named by `into`.  The original column is removed
+#' pieces in new columns named by `into` (with [tidyr::separate()]).  The original column is removed
 #' unless `keep = TRUE`.  Cells with fewer pieces than `length(into)` are
 #' padded with `NA`; cells with more are truncated.
 #'
@@ -547,7 +543,7 @@ split_column_df <- function(df, col, into, sep = "\\s+", keep = FALSE) {
 #' @export
 split_column <- function(sess, table, col, into, sep = "\\s+", keep = FALSE) {
   df     <- get_table(sess, table)
-  df_new <- split_column_df(df, col, into, sep, keep)
+  df_new <- .split_column_df(df, col, into, sep, keep)
   n      <- length(into)
 
   set_table(sess, table, df_new)

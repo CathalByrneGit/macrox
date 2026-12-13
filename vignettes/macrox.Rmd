@@ -343,21 +343,22 @@ These steps are all recorded in the macro and replay automatically.
 sess |> add_column("monthly", "year",  expr = "2024L")
 sess |> add_column("monthly", "ratio", expr = "male_count / total")
 
-# Row-bind tables with the same schema
+# Row-bind tables. Columns are matched by name and any a table lacks are
+# filled with NA (dplyr::bind_rows)
 sess |> stack_tables("all_years",
   tables = c("calves_2022", "calves_2023", "calves_2024"))
 
-# Optional: pad missing columns with NA when schemas differ slightly
-sess |> stack_tables("all_years",
-  tables = c("calves_2022", "calves_2023"),
-  .fill  = TRUE)
-
-# Join two tables
+# Join two tables: type is "inner" (default), "left", "right" or "full"
 sess |> merge_tables("combined",
   left  = "monthly",
   right = "county_totals",
-  by    = "month")
+  by    = "month",
+  type  = "left")
 ```
+
+Under the hood these steps are thin, recorded wrappers around `dplyr` and `tidyr`: `rename_columns()` is `dplyr::rename()`, `add_column()` is `dplyr::mutate()`, `filter_rows()` is `dplyr::filter()`, `fill_down()` is `tidyr::fill()`, `split_column()` is `tidyr::separate()`, and `stack_tables()` and `merge_tables()` are `dplyr::bind_rows()` and the `dplyr` joins. What macrox adds is that each call is written into the macro, so it replays on the next PDF. `clean_numbers()` is the exception: it handles currency symbols, `(1,234)` negatives and dashes that `readr::parse_number()` does not.
+
+Expressions in `add_column()` and `filter_rows()` can use the table's columns directly, as in `dplyr`. A row whose `filter_rows()` condition is `NA` is kept, not removed.
 
 ---
 

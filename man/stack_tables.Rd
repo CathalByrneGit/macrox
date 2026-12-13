@@ -4,7 +4,7 @@
 \alias{stack_tables}
 \title{Row-bind multiple extracted tables into one}
 \usage{
-stack_tables(sess, label, tables, .fill = FALSE)
+stack_tables(sess, label, tables)
 }
 \arguments{
 \item{sess}{A \code{macrox_session} object.}
@@ -12,14 +12,13 @@ stack_tables(sess, label, tables, .fill = FALSE)
 \item{label}{Label for the combined output table.}
 
 \item{tables}{Character vector of existing table labels to stack.}
-
-\item{.fill}{Fill missing columns with \code{NA} when schemas differ
-(default \code{FALSE}).}
 }
 \value{
 \code{sess} invisibly (step is recorded).
 }
 \description{
-Useful after batch replay to combine monthly or regional tables that share
-the same schema.
+Useful after batch replay to combine monthly or regional tables. Wraps
+\code{\link[dplyr:bind_rows]{dplyr::bind_rows()}}: columns are matched by name and any a table lacks are
+filled with \code{NA}. Columns with the same name must have compatible types, so
+use \code{\link[=cast_types]{cast_types()}} first if one table read a column as text.
 }

@@ -18,7 +18,8 @@ all columns.}
 \code{sess} invisibly (step is recorded).
 }
 \description{
-Fills each blank or \code{NA} cell downward from the last non-blank value.
+Fills each blank or \code{NA} cell downward from the last non-blank value, using
+\code{\link[tidyr:fill]{tidyr::fill()}}. Whitespace-only text counts as blank.
 Useful when merged header cells in government PDFs leave empty values in
 rows below the merged cell boundary.
 }

@@ -1,43 +1,43 @@
-test_that("split_column_df() splits on whitespace and keeps column order", {
+test_that("macrox:::.split_column_df() splits on whitespace and keeps column order", {
   df  <- data.frame(county = c("Carlow", "Cavan"),
                     merged = c("10,443 21,997 3,753", "28,788 59,603 6,300"),
                     other  = 1:2, stringsAsFactors = FALSE)
-  out <- split_column_df(df, "merged", c("male", "female", "total"))
+  out <- macrox:::.split_column_df(df, "merged", c("male", "female", "total"))
   expect_equal(names(out), c("county", "male", "female", "total", "other"))
   expect_equal(out$female, c("21,997", "59,603"))
   expect_equal(out$other, 1:2)
 })
 
-test_that("split_column_df() pads short cells with NA and truncates long ones", {
+test_that("macrox:::.split_column_df() pads short cells with NA and truncates long ones", {
   df  <- data.frame(x = c("a b", "a b c d"), stringsAsFactors = FALSE)
-  out <- split_column_df(df, "x", c("p", "q", "r"))
+  out <- macrox:::.split_column_df(df, "x", c("p", "q", "r"))
   expect_true(is.na(out$r[1]))
   expect_equal(out$r[2], "c")
 })
 
-test_that("split_column_df() can keep the original column", {
+test_that("macrox:::.split_column_df() can keep the original column", {
   df  <- data.frame(x = "a b", stringsAsFactors = FALSE)
-  out <- split_column_df(df, "x", c("p", "q"), keep = TRUE)
+  out <- macrox:::.split_column_df(df, "x", c("p", "q"), keep = TRUE)
   expect_equal(names(out), c("x", "p", "q"))
 })
 
-test_that("split_column_df() uses a custom separator", {
+test_that("macrox:::.split_column_df() uses a custom separator", {
   df  <- data.frame(x = "a|b", stringsAsFactors = FALSE)
-  out <- split_column_df(df, "x", c("p", "q"), sep = "\\|")
+  out <- macrox:::.split_column_df(df, "x", c("p", "q"), sep = "\\|")
   expect_equal(c(out$p, out$q), c("a", "b"))
 })
 
-test_that("split_column_df() validates its arguments", {
+test_that("macrox:::.split_column_df() validates its arguments", {
   df <- data.frame(x = "a b", stringsAsFactors = FALSE)
-  expect_error(split_column_df(df, "zzz", c("p", "q")), "not found")
-  expect_error(split_column_df(df, "x", "p"), "at least 2")
+  expect_error(macrox:::.split_column_df(df, "zzz", c("p", "q")), "not found")
+  expect_error(macrox:::.split_column_df(df, "x", "p"), "at least 2")
 })
 
-test_that("split_column() on a session matches split_column_df()", {
+test_that("split_column() on a session matches macrox:::.split_column_df()", {
   df   <- data.frame(x = c("1 2", "3 4"), stringsAsFactors = FALSE)
   sess <- make_sess(df = df)
   suppressMessages(split_column(sess, "tbl", "x", c("a", "b")))
-  expect_equal(sess$tables$tbl, split_column_df(df, "x", c("a", "b")))
+  expect_equal(sess$tables$tbl, macrox:::.split_column_df(df, "x", c("a", "b")))
   expect_equal(sess$steps[[1]]$step, "split_column")
 })
 
@@ -79,4 +79,25 @@ test_that("pdf_table() fails clearly on an out-of-range page", {
   pdf <- test_path("..", "..", "AIM_Stats_Report_060525.pdf")
   skip_if_not(file.exists(pdf), "sample PDF not available")
   expect_error(pdf_table(pdf, page = 9999), "exceeds")
+})
+
+test_that(".split_column_df() trims leading whitespace and keeps names as given", {
+  df  <- data.frame(x = c(" 10 20", "30   40 "), stringsAsFactors = FALSE)
+  out <- macrox:::.split_column_df(df, "x", c("first part", "2nd"))
+  expect_equal(names(out), c("first part", "2nd"))
+  expect_equal(out[["first part"]], c("10", "30"))
+  expect_equal(out[["2nd"]], c("20", "40"))
+})
+
+test_that(".split_column_df() keeps empty pieces so values stay in their columns", {
+  df  <- data.frame(x = c("1,,3", "4,5,6"), stringsAsFactors = FALSE)
+  out <- macrox:::.split_column_df(df, "x", c("a", "b", "c"), sep = ",")
+  expect_equal(out$b, c("", "5"))
+  expect_equal(out$c, c("3", "6"))
+})
+
+test_that(".split_column_df() leaves the original untouched when keep = TRUE", {
+  df  <- data.frame(x = " 1 2", stringsAsFactors = FALSE)
+  out <- macrox:::.split_column_df(df, "x", c("a", "b"), keep = TRUE)
+  expect_equal(out$x, " 1 2")
 })

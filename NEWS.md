@@ -38,6 +38,32 @@ model.
   method, label and other inputs to their defaults. They now persist.
 * The extraction preview scrolls with a sticky header instead of paging.
 
+## Post-extraction steps now use dplyr and tidyr
+
+`dplyr` and `tidyr` are now imports. Each cleaning step still records itself in
+the macro, but the operation is the tidyverse verb instead of hand-written code:
+`rename_columns()` (`dplyr::rename`), `add_column()` (`dplyr::mutate`),
+`filter_rows()` (`dplyr::filter`), `fill_down()` (`tidyr::fill`),
+`split_column()` (`tidyr::separate`), `stack_tables()` (`dplyr::bind_rows`) and
+`merge_tables()` (the `dplyr` joins). Behaviour changes:
+
+* Fixed: `filter_rows()` turned a row whose condition was `NA` into a row of
+  `NA`s, losing its other values. Such rows are now kept intact.
+* `stack_tables()` no longer has `.fill`; missing columns are always filled with
+  `NA`. Columns of clashing types now give an error that points at
+  `cast_types()` instead of being silently coerced.
+* `merge_tables()` replaces `all`, `all.x` and `all.y` with
+  `type = c("inner", "left", "right", "full")`, and rows keep the order of the
+  left table instead of being sorted by the key. `by` may be a named vector,
+  `c(left_col = "right_col")`.
+* `split_column()` keeps empty pieces (so `"1,,3"` splits into `1`, `""`, `3`
+  instead of shifting `3` left), trims leading whitespace, and keeps the names
+  you give in `into` instead of passing them through `make.names()`.
+* `split_column_df()` is removed (use `split_column()` or `tidyr::separate()`).
+  `clean_numbers_df()` stays.
+* Expression errors from `add_column()` / `filter_rows()` now come from `dplyr`
+  (for example "`w` must be size 4 or 1, not 3").
+
 ## GLiNER
 
 * GLiNER2.5 models (`fastino/gliner2.5-small-v1`, `-base-v1`, `-multi-v1`) can be
