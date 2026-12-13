@@ -34,6 +34,7 @@
 <li><a href="#sec:macrox-0-1-0">macrox 0.1.0</a>
 <ul>
 <li><a href="#sec:new">New</a></li>
+<li><a href="#sec:licence-notice-for-local-model">Licence notice for local_model</a></li>
 <li><a href="#sec:shiny-app">Shiny app</a></li>
 <li><a href="#sec:gliner">GLiNER</a></li>
 <li><a href="#sec:fixes">Fixes</a></li>
@@ -57,6 +58,14 @@ app (Extract panel and the module’s new “Local model” tab) support
 <code>method = &quot;local_model&quot;</code>.</li>
 <li>Macros record and replay <code>select_table_local_model</code> steps.</li>
 </ul>
+<h3 id="sec:licence-notice-for-local-model" class="unnumbered">Licence notice for local_model</h3>
+<p>The OCRia-nano model that <code>local_model</code> downloads is not under macrox’s MIT
+licence. Its licence limits use by organisations above US$2 million in revenue
+or funding and in competing document-parsing services (personal and research
+use excepted). <code>setup_local_model()</code> now prints these terms before downloading
+the model, the first use in each session shows a one-line reminder, and the
+help page, README, vignettes and app say the same. macrox does not bundle the
+model.</p>
 <h3 id="sec:shiny-app" class="unnumbered">Shiny app</h3>
 <ul>
 <li>Extract tab with <code>local_model</code>: tables are detected on each page you visit

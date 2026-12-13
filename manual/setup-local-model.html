@@ -37,6 +37,7 @@
 <li><a href="#sec:arguments">Arguments</a></li>
 <li><a href="#sec:details">Details</a></li>
 <li><a href="#sec:value">Value</a></li>
+<li><a href="#sec:model-licence">Model licence</a></li>
 </ul>
 </nav>
 <h2 id="sec:description" class="unnumbered">Description</h2>
@@ -77,6 +78,34 @@ environment variable.
 </p>
 <h2 id="sec:value" class="unnumbered">Value</h2>
 <p>The path to the <code>lit</code> executable, invisibly.
+</p>
+<h2 id="sec:model-licence" class="unnumbered">Model licence</h2>
+<p>The code that runs the model (LiteParse) is Apache-2.0, but the OCRia-nano
+model it downloads is <strong>not</strong> covered by macrox's MIT licence. It is
+licensed by LlamaIndex under the &quot;OCRia-nano-1 Model License&quot;, a modified
+Open RAIL-M. In summary, you may not use it:
+</p>
+<ul>
+<li><p> for any purpose if you, your employer or an entity you are affiliated with
+had more than US$2 million gross revenue in the prior year, or has raised
+more than US$2 million in funding, <strong>unless</strong> your use is personal or for
+&quot;Research Purposes&quot; (non-commercial research, teaching and study;
+evaluating or benchmarking the model; or internal research that does not
+put the model or its output into a product, service or business workflow);
+</p>
+</li>
+<li><p> to provide, or as part of, a &quot;Competing Service&quot; (document parsing, OCR or
+table extraction that competes with LlamaIndex's products), whatever your
+size, except for research.
+</p>
+</li></ul>
+<p>A port of the licensed code to another language is a derivative that must
+carry the same licence. macrox does not bundle the model: it is downloaded
+from LlamaIndex, and a copy of the licence is saved next to it (in the
+<code>liteparse/models/ocria-nano</code> folder of LiteParse's cache). This is a
+summary, not legal advice: read the licence, and contact LlamaIndex
+(<a href="https://www.llamaindex.ai/contact">https://www.llamaindex.ai/contact</a>) about commercial use. Without the
+model, LiteParse falls back to Tesseract, which is weaker on tables.
 </p>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.16.14/css/manual.min.css">
 
