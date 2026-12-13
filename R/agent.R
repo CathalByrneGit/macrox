@@ -22,8 +22,8 @@ mx_profile <- function(path, pages = NULL, method = "lattice", context_lines = 3
   page_profiles <- lapply(pages, function(pg) {
     tbls <- tryCatch(
       if (!requireNamespace("tabulapdf", quietly=TRUE)) { tbls <- list() } else
-      lapply(tabulapdf::extract_tables(file, pages = pg,
-                                       method = ...,
+      lapply(tabulapdf::extract_tables(path, pages = pg,
+                                       method = method,
                                        guess = TRUE, output = "matrix"), .matrix_to_df),
       error = function(e) list()
     )
@@ -141,11 +141,14 @@ validate_macro <- function(file, macro) {
           msg    <- paste0("page ", pg, " out of range (1-", n_pages, ")")
           errors <- c(errors, paste0("[", i, "] ", msg))
         } else {
-          # Light check without area
-          if (is.null(s$area)) {
+          # Light check without area (only the tabulapdf methods can count
+          # tables cheaply, and only when tabulapdf is installed)
+          step_method <- s$method %||% "lattice"
+          if (is.null(s$area) && step_method %in% c("lattice", "stream") &&
+              requireNamespace("tabulapdf", quietly = TRUE)) {
             tbls <- tryCatch(
               lapply(tabulapdf::extract_tables(file, pages = pg,
-                                               method = ...,
+                                               method = step_method,
                                                guess = TRUE, output = "matrix"), .matrix_to_df),
               error = function(e) list()
             )

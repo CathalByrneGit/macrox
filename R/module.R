@@ -216,6 +216,7 @@ macrox_ui <- function(id, title = "PDF \u00b7 Table Extractor", height = "600px"
 #'   `steps` (list of step definitions).
 #' @export
 macrox_server <- function(id) {
+  req <- shiny::req   # shiny is only suggested, so it is not attached
   .require_app_pkgs("macrox_server")
 
   shiny::moduleServer(id, function(input, output, session) {
