@@ -179,7 +179,7 @@ test_that("stack_tables() row-binds tables with matching schemas", {
   expect_equal(combined$a, c(1L, 2L, 5L, 6L))
 })
 
-test_that("stack_tables() with .fill pads missing columns", {
+test_that("stack_tables() pads missing columns with NA", {
   df1  <- data.frame(a = 1:2, b = 3:4, stringsAsFactors = FALSE)
   df2  <- data.frame(a = 5:6, c = 9:10, stringsAsFactors = FALSE)
   sess <- new.env(parent = emptyenv())
@@ -188,11 +188,17 @@ test_that("stack_tables() with .fill pads missing columns", {
   sess$steps  <- list()
   class(sess) <- "macrox_session"
 
-  stack_tables(sess, "combined", c("t1", "t2"), .fill = TRUE)
+  stack_tables(sess, "combined", c("t1", "t2"))
   combined <- sess$tables[["combined"]]
   expect_equal(nrow(combined), 4L)
   expect_true(all(c("a", "b", "c") %in% names(combined)))
   expect_true(any(is.na(combined$c[1:2])))   # t1 has no c col
+})
+
+test_that("stack_tables() explains a column type clash", {
+  sess <- make_sess(data.frame(a = 1:2), "t1")
+  sess$tables$t2 <- data.frame(a = c("x", "y"), stringsAsFactors = FALSE)
+  expect_error(stack_tables(sess, "out", c("t1", "t2")), "cast_types")
 })
 
 test_that("stack_tables() records the step", {
@@ -225,7 +231,29 @@ test_that("merge_tables() performs an inner join on by column", {
   expect_true(all(c("id","val","score") %in% names(merged)))
 })
 
-test_that("merge_tables() records step with by and all arguments", {
+test_that("merge_tables() supports left, right and full joins and keeps left order", {
+  left  <- data.frame(id = c(3, 1, 2, 4), v = letters[1:4], stringsAsFactors = FALSE)
+  right <- data.frame(id = c(1, 2, 5), w = c("x", "y", "z"), stringsAsFactors = FALSE)
+  sess  <- make_sess(left, "l")
+  sess$tables$r <- right
+  suppressMessages(merge_tables(sess, "lj", "l", "r", by = "id", type = "left"))
+  expect_equal(sess$tables$lj$id, c(3, 1, 2, 4))          # left order, not sorted
+  expect_equal(sess$tables$lj$w, c(NA, "x", "y", NA))
+  suppressMessages(merge_tables(sess, "rj", "l", "r", by = "id", type = "right"))
+  expect_setequal(sess$tables$rj$id, c(1, 2, 5))
+  suppressMessages(merge_tables(sess, "fj", "l", "r", by = "id", type = "full"))
+  expect_setequal(sess$tables$fj$id, c(1, 2, 3, 4, 5))
+  expect_error(merge_tables(sess, "x", "l", "r", by = "id", type = "outer"), "arg")
+})
+
+test_that("merge_tables() joins on differently named columns", {
+  sess <- make_sess(data.frame(id = 1:2, v = c("a", "b")), "l")
+  sess$tables$r <- data.frame(key = 2:3, w = c("y", "z"))
+  suppressMessages(merge_tables(sess, "m", "l", "r", by = c(id = "key")))
+  expect_equal(sess$tables$m$v, "b")
+})
+
+test_that("merge_tables() records step with by and type arguments", {
   df   <- data.frame(x = 1:2, stringsAsFactors = FALSE)
   sess <- new.env(parent = emptyenv())
   sess$path   <- "dummy.pdf"
@@ -233,11 +261,11 @@ test_that("merge_tables() records step with by and all arguments", {
   sess$steps  <- list()
   class(sess) <- "macrox_session"
 
-  merge_tables(sess, "out", left = "a", right = "b", by = "x", all = FALSE)
+  merge_tables(sess, "out", left = "a", right = "b", by = "x", type = "left")
   s <- sess$steps[[1]]
   expect_equal(s$step, "merge_tables")
   expect_equal(unlist(s$by), "x")
-  expect_false(isTRUE(s$all))
+  expect_equal(s$type, "left")
 })
 
 # ── fill_down() ───────────────────────────────────────────────────────────── #
@@ -385,4 +413,32 @@ test_that("suggest_schema() returns named character vector", {
   expect_named(schema)
   expect_equal(schema[["month"]], "character")
   expect_equal(schema[["count"]], "integer")
+})
+
+# ── filter_rows(): NA in the condition ────────────────────────────────────── #
+
+test_that("filter_rows() keeps rows whose condition is NA, with their values intact", {
+  df   <- data.frame(x = c(1, NA, 3), y = c("a", "b", "c"), stringsAsFactors = FALSE)
+  sess <- make_sess(df, "t")
+  suppressMessages(filter_rows(sess, "t", "x > 1"))
+  out <- sess$tables$t
+  expect_equal(out$y, c("a", "b"))        # row 3 removed; the NA row is not blanked
+  expect_equal(out$x, c(1, NA))
+})
+
+test_that("filter_rows() reports unparseable and failing expressions", {
+  sess <- make_sess(data.frame(x = 1), "t")
+  expect_error(filter_rows(sess, "t", "x >"), "parse")
+  expect_error(filter_rows(sess, "t", "nope > 1"), "failed")
+})
+
+test_that("add_column() explains a length mismatch", {
+  sess <- make_sess(data.frame(x = 1:4), "t")
+  expect_error(add_column(sess, "t", "w", "1:3"), "size 4 or 1")
+})
+
+test_that("fill_down() treats whitespace-only text as blank", {
+  sess <- make_sess(data.frame(g = c("A", "", "  ", "B", NA), stringsAsFactors = FALSE), "t")
+  suppressMessages(fill_down(sess, "t", "g"))
+  expect_equal(sess$tables$t$g, c("A", "A", "A", "B", "B"))
 })

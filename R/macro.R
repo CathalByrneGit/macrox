@@ -404,8 +404,7 @@ mx_replay_batch <- function(files, macro, macro_path = ".", params = list(),
     stack_tables = stack_tables(
       sess,
       label  = step$label,
-      tables = unlist(step$tables),
-      .fill  = isTRUE(step$.fill)
+      tables = unlist(step$tables)
     ),
 
     merge_tables = merge_tables(
@@ -414,9 +413,7 @@ mx_replay_batch <- function(files, macro, macro_path = ".", params = list(),
       left  = step$left,
       right = step$right,
       by    = unlist(step$by),
-      all   = isTRUE(step$all),
-      all.x = isTRUE(step$all.x),
-      all.y = isTRUE(step$all.y)
+      type  = step$type %||% "inner"
     ),
 
     validate_table = validate_table(

@@ -27,7 +27,7 @@ h2 {
 [mx_configure_llm()](#sec:man-mx_configure_llm)
 
 **Cleaning** — Rename, cast, filter, and reshape extracted tables.  
-[rename_columns()](#sec:man-rename_columns), [cast_types()](#sec:man-cast_types), [filter_rows()](#sec:man-filter_rows), [add_column()](#sec:man-add_column), [split_column()](#sec:man-split_column), [split_column_df()](#sec:man-split_column_df), [fill_down()](#sec:man-fill_down), [clean_numbers()](#sec:man-clean_numbers), [clean_numbers_df()](#sec:man-clean_numbers_df)
+[rename_columns()](#sec:man-rename_columns), [cast_types()](#sec:man-cast_types), [filter_rows()](#sec:man-filter_rows), [add_column()](#sec:man-add_column), [split_column()](#sec:man-split_column), [fill_down()](#sec:man-fill_down), [clean_numbers()](#sec:man-clean_numbers), [clean_numbers_df()](#sec:man-clean_numbers_df)
 
 **Inspection** — Preview and visualise extracted data.  
 [preview()](#sec:man-preview), [preview_all()](#sec:man-preview_all), [view_in_pdf()](#sec:man-view_in_pdf)

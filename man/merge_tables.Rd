@@ -10,9 +10,7 @@ merge_tables(
   left,
   right,
   by,
-  all = FALSE,
-  all.x = FALSE,
-  all.y = FALSE
+  type = c("inner", "left", "right", "full")
 )
 }
 \arguments{
@@ -24,17 +22,16 @@ merge_tables(
 
 \item{right}{Label of the right table.}
 
-\item{by}{Character vector of column names to join on.}
+\item{by}{Character vector of column names to join on. Use a named vector,
+\code{c(left_col = "right_col")}, when the names differ.}
 
-\item{all}{Logical; \code{FALSE} (default) = inner join, \code{TRUE} = full outer.}
-
-\item{all.x}{Left join when \code{TRUE}.}
-
-\item{all.y}{Right join when \code{TRUE}.}
+\item{type}{\code{"inner"} (default), \code{"left"}, \code{"right"} or \code{"full"}.}
 }
 \value{
 \code{sess} invisibly (step is recorded).
 }
 \description{
-Wraps \code{base::merge()} and records the step so it replays automatically.
+Wraps the \code{dplyr} joins and records the step so it replays automatically.
+Rows keep the order of \code{left}; columns present in both tables that are not
+in \code{by} get \code{.x} and \code{.y} suffixes.
 }

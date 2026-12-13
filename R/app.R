@@ -1907,19 +1907,22 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
           into <- into[nchar(into) > 0L]
           vals <- as.character(rv$tables[[l]][[col]])
           samp <- utils::head(vals[nchar(trimws(vals)) > 0L], 3L)
-          rows <- lapply(samp, function(v) {
-            parts <- strsplit(v, sep)[[1L]]
-            parts <- parts[nchar(trimws(parts)) > 0L]
-            tagged <- if (length(into) > 0L) {
-              paired <- mapply(function(nm, val) paste0(nm, "=", val),
-                               into[seq_len(min(length(into), length(parts)))],
-                               parts[seq_len(min(length(into), length(parts)))])
-              paste(paired, collapse = " | ")
+          # Preview with the same helper Apply uses, so the two always agree.
+          if (length(into) >= 2L) {
+            sp <- tryCatch(
+              .split_column_df(data.frame(.v = samp, stringsAsFactors = FALSE),
+                               ".v", into, sep),
+              error = function(e) NULL)
+          } else sp <- NULL
+          rows <- lapply(seq_along(samp), function(i) {
+            tagged <- if (!is.null(sp)) {
+              paste(paste0(names(sp), "=", vapply(sp, function(x) as.character(x[i]), "")),
+                    collapse = " | ")
             } else {
-              paste(parts, collapse = " | ")
+              paste(strsplit(trimws(samp[i]), sep)[[1L]], collapse = " | ")
             }
             shiny::tags$code(class = "d-block mb-1",
-              paste0("\u201c", v, "\u201d \u2192 ", tagged))
+              paste0("\u201c", samp[i], "\u201d \u2192 ", tagged))
           })
           do.call(shiny::tagList, rows)
         })
@@ -1937,7 +1940,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
           stk <- rv$undo_stacks[[l]] %||% list()
           rv$undo_stacks[[l]] <- tail(c(stk, list(rv$tables[[l]])), 5L)
           result <- tryCatch({
-            split_column_df(rv$tables[[l]], col, into, sep)
+            .split_column_df(rv$tables[[l]], col, into, sep)
           }, error = function(e) {
             shiny::showNotification(paste("Split failed:", e$message), type = "error"); NULL
           })

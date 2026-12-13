@@ -24,7 +24,7 @@ split_column(sess, table, col, into, sep = "\\\\s+", keep = FALSE)
 }
 \description{
 Splits each cell in \code{col} on \code{sep} (a regex) and stores the resulting
-pieces in new columns named by \code{into}.  The original column is removed
+pieces in new columns named by \code{into} (with \code{\link[tidyr:separate]{tidyr::separate()}}).  The original column is removed
 unless \code{keep = TRUE}.  Cells with fewer pieces than \code{length(into)} are
 padded with \code{NA}; cells with more are truncated.
 }

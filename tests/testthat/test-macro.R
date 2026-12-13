@@ -122,7 +122,7 @@ test_that(".dispatch_step() handles stack_tables", {
                                   stringsAsFactors = FALSE)
   macrox:::.dispatch_step(sess,
     list(step = "stack_tables", label = "combined",
-         tables = list("tbl", "tbl2"), .fill = FALSE))
+         tables = list("tbl", "tbl2")))
   expect_equal(nrow(sess$tables$combined), 5L)
 })
 
@@ -132,8 +132,7 @@ test_that(".dispatch_step() handles merge_tables", {
                                    stringsAsFactors = FALSE)
   macrox:::.dispatch_step(sess,
     list(step = "merge_tables", label = "merged",
-         left = "tbl", right = "right", by = list("a"),
-         all = FALSE, all.x = FALSE, all.y = FALSE))
+         left = "tbl", right = "right", by = list("a"), type = "inner"))
   expect_true("merged" %in% names(sess$tables))
   expect_true("score" %in% names(sess$tables$merged))
 })
@@ -271,7 +270,7 @@ test_that("mx_replay() replays add_column and stack_tables steps", {
          label_match = NULL, header_rows = 1L),
     list(step = "add_column", table = "t1", name = "year", expr = "2024L"),
     list(step = "stack_tables", label = "all",
-         tables = list("t1", "t2"), .fill = TRUE)
+         tables = list("t1", "t2"))
   )
 
   result <- mx_replay("dummy.pdf", macro = steps)
