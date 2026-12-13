@@ -1,4 +1,7 @@
 site:
+  # litedown::pkg_site() adds a webR Playground page and nav link by default;
+  # the list overrides the default exclude (code.Rmd), so keep it in.
+  exclude: [code.Rmd, playground]
 
 output:
   html:
