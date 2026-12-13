@@ -482,7 +482,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
             shiny::tags$dt(shiny::tags$code("llm")),
             shiny::tags$dd("Sends a rendered page image to an LLM. Best for complex or scanned layouts where other methods fail. Requires an API key."),
             shiny::tags$dt(shiny::tags$code("local_model")),
-            shiny::tags$dd("Small learned table-structure model (LiteParse + OCRia-nano) on CPU. Keeps spanning headers and tightly spaced columns separate. Fully offline after ", shiny::tags$code("setup_local_model()"), ".")
+            shiny::tags$dd("Small learned table-structure model (LiteParse + OCRia-nano) on CPU. Keeps spanning headers and tightly spaced columns separate. Fully offline after ", shiny::tags$code("setup_local_model()"), ". The model is under its own licence (limits for larger organisations and competing services): see ", shiny::tags$code("?setup_local_model"), ".")
           )
         )
       )
@@ -970,7 +970,8 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
               shiny::uiOutput("doc_scan_ui"),
               shiny::tags$small(class = "text-muted",
                 shiny::icon("microchip"), " Small CPU table model (about 60 MB, about 1.5 s/page). Requires ",
-                shiny::tags$code("setup_local_model()"), " once."
+                shiny::tags$code("setup_local_model()"), " once. The model has its own licence with limits on larger organisations and competing services: see ",
+                shiny::tags$code("?setup_local_model"), "."
               )
             ),
             shiny::conditionalPanel(

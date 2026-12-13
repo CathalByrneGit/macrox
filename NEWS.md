@@ -14,6 +14,16 @@
   `method = "local_model"`.
 * Macros record and replay `select_table_local_model` steps.
 
+## Licence notice for local_model
+
+The OCRia-nano model that `local_model` downloads is not under macrox's MIT
+licence. Its licence limits use by organisations above US$2 million in revenue
+or funding and in competing document-parsing services (personal and research
+use excepted). `setup_local_model()` now prints these terms before downloading
+the model, the first use in each session shows a one-line reminder, and the
+help page, README, vignettes and app say the same. macrox does not bundle the
+model.
+
 ## Shiny app
 
 * Extract tab with `local_model`: tables are detected on each page you visit

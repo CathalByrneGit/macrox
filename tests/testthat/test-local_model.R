@@ -188,3 +188,32 @@ test_that("a failing background job reports the exit status", {
   wait_for_job(job)
   expect_error(macrox:::.lm_job_result(job), "exit status 3")
 })
+
+# ---- model licence notice -------------------------------------------------
+
+test_that("the licence notice states the revenue/funding limit and competing services", {
+  msgs <- testthat::capture_messages(macrox:::.lm_licence_notice())
+  txt  <- paste(msgs, collapse = " ")
+  expect_match(txt, "not covered by macrox's MIT licence")
+  expect_match(txt, "US\\$2M")
+  expect_match(txt, "Competing Service")
+  expect_match(txt, "not legal advice")
+})
+
+test_that("the one-line reminder is shown once per session", {
+  cache <- macrox:::.lm_cache
+  cache$licence_shown <- NULL
+  expect_message(macrox:::.lm_licence_once(), "OCRia-nano")
+  expect_no_message(macrox:::.lm_licence_once())
+})
+
+test_that("select_table_local_model() shows the reminder on first use", {
+  cache <- macrox:::.lm_cache
+  cache$licence_shown <- NULL
+  testthat::local_mocked_bindings(
+    .lm_find_lit = function() NULL, .package = "macrox")
+  sess <- make_sess()
+  expect_message(
+    try(select_table_local_model(sess, "t", 1), silent = TRUE),
+    "OCRia-nano")
+})

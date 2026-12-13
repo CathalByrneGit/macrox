@@ -25,6 +25,30 @@
 #' `options(macrox.lit_path = "/path/to/lit")` or the `MACROX_LIT`
 #' environment variable.
 #'
+#' @section Model licence:
+#' The code that runs the model (LiteParse) is Apache-2.0, but the OCRia-nano
+#' model it downloads is **not** covered by macrox's MIT licence. It is
+#' licensed by LlamaIndex under the "OCRia-nano-1 Model License", a modified
+#' Open RAIL-M. In summary, you may not use it:
+#'
+#' * for any purpose if you, your employer or an entity you are affiliated with
+#'   had more than US$2 million gross revenue in the prior year, or has raised
+#'   more than US$2 million in funding, **unless** your use is personal or for
+#'   "Research Purposes" (non-commercial research, teaching and study;
+#'   evaluating or benchmarking the model; or internal research that does not
+#'   put the model or its output into a product, service or business workflow);
+#' * to provide, or as part of, a "Competing Service" (document parsing, OCR or
+#'   table extraction that competes with LlamaIndex's products), whatever your
+#'   size, except for research.
+#'
+#' A port of the licensed code to another language is a derivative that must
+#' carry the same licence. macrox does not bundle the model: it is downloaded
+#' from LlamaIndex, and a copy of the licence is saved next to it (in the
+#' `liteparse/models/ocria-nano` folder of LiteParse's cache). This is a
+#' summary, not legal advice: read the licence, and contact LlamaIndex
+#' (<https://www.llamaindex.ai/contact>) about commercial use. Without the
+#' model, LiteParse falls back to Tesseract, which is weaker on tables.
+#'
 #' @param python Python interpreter used to create the environment
 #'   (default `"python3"`).
 #' @param pip_options Extra pip flags, e.g.
@@ -53,6 +77,7 @@ setup_local_model <- function(python = "python3",
   if (is.null(lit)) cli::cli_abort("liteparse installed but `lit` was not found in {.path {venv}}.")
 
   if (isTRUE(pull_model)) {
+    .lm_licence_notice()
     cli::cli_inform(c("i" = "Downloading the ocria-nano model (about 60 MB)..."))
     .lm_run(lit, c("models", "pull", "ocria-nano"), "Downloading ocria-nano")
   }
@@ -74,6 +99,12 @@ setup_local_model <- function(python = "python3",
 #' `Calves born to Beef Bull.Male`.
 #'
 #' Requires [setup_local_model()] (or `lit` on your `PATH`).
+#'
+#' @section Model licence:
+#' The OCRia-nano model this engine downloads has its own licence, which limits
+#' use by organisations above US$2 million in revenue or funding and in
+#' competing services (research and personal use excepted). See the
+#' "Model licence" section of [setup_local_model()] before relying on it.
 #'
 #' @param sess A `macrox_session` object.
 #' @param label Character label for the extracted table.
@@ -124,8 +155,32 @@ select_table_local_model <- function(sess, label, page, table_index = 1L,
 #  Internal helpers                                                            #
 # --------------------------------------------------------------------------- #
 
+# The model's licence limits who may use it. Shown in full when it is
+# downloaded, and as a one-line reminder the first time it is used in a session.
+.lm_licence_notice <- function() {
+  cli::cli_inform(c(
+    "!" = "The OCRia-nano model is not covered by macrox's MIT licence.",
+    "i" = "LlamaIndex licenses it (a modified Open RAIL-M) with these limits:",
+    "*" = "No use if you, your employer or an affiliated entity had more than US$2M gross revenue last year or has raised more than US$2M, unless it is personal or for research (non-commercial research and study, benchmarking, or internal R&D outside any product, service or business workflow).",
+    "*" = "No use in or as part of a \"Competing Service\" (document parsing, OCR or table extraction that competes with LlamaIndex), whatever your size, except for research.",
+    "i" = "A copy of the licence is saved with the model. Read it, and contact {.url https://www.llamaindex.ai/contact} about commercial use. This is a summary, not legal advice."
+  ))
+  invisible(NULL)
+}
+
+.lm_licence_once <- function() {
+  if (!isTRUE(.lm_cache$licence_shown)) {
+    .lm_cache$licence_shown <- TRUE
+    cli::cli_inform(c(
+      "i" = "local_model uses LlamaIndex's OCRia-nano model under its own licence, which limits use by larger organisations and in competing services. See {.run ?setup_local_model}."
+    ))
+  }
+  invisible(NULL)
+}
+
 # Run LiteParse on one page and return a list of data frames (one per table).
 .lm_page_tables <- function(path, page, ocr = "auto", bbox = FALSE) {
+  .lm_licence_once()
   lit <- .lm_find_lit()
   if (is.null(lit)) {
     cli::cli_abort(c(

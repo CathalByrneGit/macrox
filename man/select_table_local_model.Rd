@@ -41,3 +41,11 @@ Multi-level headers are flattened by joining levels with \code{"."}, e.g.
 
 Requires \code{\link[=setup_local_model]{setup_local_model()}} (or \code{lit} on your \code{PATH}).
 }
+\section{Model licence}{
+
+The OCRia-nano model this engine downloads has its own licence, which limits
+use by organisations above US$2 million in revenue or funding and in
+competing services (research and personal use excepted). See the
+"Model licence" section of \code{\link[=setup_local_model]{setup_local_model()}} before relying on it.
+}
+
