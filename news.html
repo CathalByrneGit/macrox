@@ -31,17 +31,18 @@
 <article class="">
 <nav id="TOC" class="side side-left">
 <ul>
-<li><a href="#sec:macrox-development-version">macrox (development version)</a>
+<li><a href="#sec:macrox-0-1-0">macrox 0.1.0</a>
 <ul>
 <li><a href="#sec:new">New</a></li>
 <li><a href="#sec:shiny-app">Shiny app</a></li>
 <li><a href="#sec:gliner">GLiNER</a></li>
+<li><a href="#sec:fixes">Fixes</a></li>
 <li><a href="#sec:removed">Removed</a></li>
 </ul>
 </li>
 </ul>
 </nav>
-<h2 id="sec:macrox-development-version" class="unnumbered">macrox (development version)</h2>
+<h2 id="sec:macrox-0-1-0" class="unnumbered">macrox 0.1.0</h2>
 <h3 id="sec:new" class="unnumbered">New</h3>
 <ul>
 <li>New <code>local_model</code> extraction engine: <code>select_table_local_model()</code> and
@@ -78,6 +79,19 @@ model menus. The loader now uses <code>AutoExtractor</code>, which also loads th
 <code>gliner2-*-v1</code> models, and falls back to the old class on older <code>gliner2</code>
 versions. <code>setup_gliner()</code> now installs <code>gliner2[local]&gt;=2.2.0</code>. The default
 model is unchanged.</li>
+</ul>
+<h3 id="sec:fixes" class="unnumbered">Fixes</h3>
+<ul>
+<li><code>print()</code> of a <code>diff_replay()</code> result showed a raw list for anyone using the
+installed package, because the <code>print.macrox_diff</code> method was not registered.</li>
+<li><code>mx_profile()</code> reported no tables on every page whenever tabulapdf was
+installed: it called <code>tabulapdf::extract_tables()</code> with <code>method = ...</code> (invalid
+there) and an undefined <code>file</code>, and the resulting error was swallowed.</li>
+<li><code>validate_macro()</code> had the same <code>method = ...</code> problem, so it reported a false
+“table_index N but only 0 table(s)” for steps without an area. It now counts
+tables with each step’s own <code>lattice</code>/<code>stream</code> method, and skips the count for
+other methods or when tabulapdf is not installed.</li>
+<li>The Shiny server functions no longer rely on shiny being attached.</li>
 </ul>
 <h3 id="sec:removed" class="unnumbered">Removed</h3>
 <ul>
