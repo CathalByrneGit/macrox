@@ -39,7 +39,7 @@
 </nav>
 <h2 id="sec:description" class="unnumbered">Description</h2>
 <p>Splits each cell in <code>col</code> on <code>sep</code> (a regex) and stores the resulting
-pieces in new columns named by <code>into</code>.  The original column is removed
+pieces in new columns named by <code>into</code> (with <code><a href="https://rdrr.io/cran/tidyr/man/separate.html">tidyr::separate()</a></code>).  The original column is removed
 unless <code>keep = TRUE</code>.  Cells with fewer pieces than <code>length(into)</code> are
 padded with <code>NA</code>; cells with more are truncated.
 </p>

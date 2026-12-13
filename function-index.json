@@ -45,7 +45,6 @@
     "show_steps": "manual/show-steps.html",
     "show_validations": "manual/show-validations.html",
     "split_column": "manual/split-column.html",
-    "split_column_df": "manual/split-column-df.html",
     "stack_pages": "manual/stack-pages.html",
     "stack_tables": "manual/stack-tables.html",
     "struct_to_df": "manual/struct-to-df.html",

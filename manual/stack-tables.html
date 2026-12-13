@@ -38,11 +38,13 @@
 </ul>
 </nav>
 <h2 id="sec:description" class="unnumbered">Description</h2>
-<p>Useful after batch replay to combine monthly or regional tables that share
-the same schema.
+<p>Useful after batch replay to combine monthly or regional tables. Wraps
+<code><a href="https://rdrr.io/cran/dplyr/man/bind_rows.html">dplyr::bind_rows()</a></code>: columns are matched by name and any a table lacks are
+filled with <code>NA</code>. Columns with the same name must have compatible types, so
+use <code><a href="cast-types.html">cast_types()</a></code> first if one table read a column as text.
 </p>
 <h2 id="sec:usage" class="unnumbered">Usage</h2>
-<pre><code class="language-r">stack_tables(sess, label, tables, .fill = FALSE)</code></pre>
+<pre><code class="language-r">stack_tables(sess, label, tables)</code></pre>
 <h2 id="sec:arguments" class="unnumbered">Arguments</h2>
 <table class="desc-table" role = "presentation">
 <tr><td><code>sess</code></td>
@@ -56,11 +58,6 @@ the same schema.
 <tr><td><code>tables</code></td>
 <td>
 <p>Character vector of existing table labels to stack.</p>
-</td></tr>
-<tr><td><code>.fill</code></td>
-<td>
-<p>Fill missing columns with <code>NA</code> when schemas differ
-(default <code>FALSE</code>).</p>
 </td></tr>
 </table>
 <h2 id="sec:value" class="unnumbered">Value</h2>

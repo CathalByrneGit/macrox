@@ -38,7 +38,9 @@
 </ul>
 </nav>
 <h2 id="sec:description" class="unnumbered">Description</h2>
-<p>Wraps <code>base::merge()</code> and records the step so it replays automatically.
+<p>Wraps the <code>dplyr</code> joins and records the step so it replays automatically.
+Rows keep the order of <code>left</code>; columns present in both tables that are not
+in <code>by</code> get <code>.x</code> and <code>.y</code> suffixes.
 </p>
 <h2 id="sec:usage" class="unnumbered">Usage</h2>
 <pre><code class="language-r">merge_tables(
@@ -47,9 +49,7 @@
   left,
   right,
   by,
-  all = FALSE,
-  all.x = FALSE,
-  all.y = FALSE
+  type = c("inner", "left", "right", "full")
 )</code></pre>
 <h2 id="sec:arguments" class="unnumbered">Arguments</h2>
 <table class="desc-table" role = "presentation">
@@ -71,19 +71,12 @@
 </td></tr>
 <tr><td><code>by</code></td>
 <td>
-<p>Character vector of column names to join on.</p>
+<p>Character vector of column names to join on. Use a named vector,
+<code>c(left_col = "right_col")</code>, when the names differ.</p>
 </td></tr>
-<tr><td><code>all</code></td>
+<tr><td><code>type</code></td>
 <td>
-<p>Logical; <code>FALSE</code> (default) = inner join, <code>TRUE</code> = full outer.</p>
-</td></tr>
-<tr><td><code>all.x</code></td>
-<td>
-<p>Left join when <code>TRUE</code>.</p>
-</td></tr>
-<tr><td><code>all.y</code></td>
-<td>
-<p>Right join when <code>TRUE</code>.</p>
+<p><code>"inner"</code> (default), <code>"left"</code>, <code>"right"</code> or <code>"full"</code>.</p>
 </td></tr>
 </table>
 <h2 id="sec:value" class="unnumbered">Value</h2>

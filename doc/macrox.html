@@ -683,20 +683,34 @@ automatically.</p>
 <span id="cb18-2"><a href="#cb18-2" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">add_column</span>(<span class="st">&quot;monthly&quot;</span>, <span class="st">&quot;year&quot;</span>,  <span class="at">expr =</span> <span class="st">&quot;2024L&quot;</span>)</span>
 <span id="cb18-3"><a href="#cb18-3" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">add_column</span>(<span class="st">&quot;monthly&quot;</span>, <span class="st">&quot;ratio&quot;</span>, <span class="at">expr =</span> <span class="st">&quot;male_count / total&quot;</span>)</span>
 <span id="cb18-4"><a href="#cb18-4" tabindex="-1"></a></span>
-<span id="cb18-5"><a href="#cb18-5" tabindex="-1"></a><span class="co"># Row-bind tables with the same schema</span></span>
-<span id="cb18-6"><a href="#cb18-6" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">stack_tables</span>(<span class="st">&quot;all_years&quot;</span>,</span>
-<span id="cb18-7"><a href="#cb18-7" tabindex="-1"></a>  <span class="at">tables =</span> <span class="fu">c</span>(<span class="st">&quot;calves_2022&quot;</span>, <span class="st">&quot;calves_2023&quot;</span>, <span class="st">&quot;calves_2024&quot;</span>))</span>
-<span id="cb18-8"><a href="#cb18-8" tabindex="-1"></a></span>
-<span id="cb18-9"><a href="#cb18-9" tabindex="-1"></a><span class="co"># Optional: pad missing columns with NA when schemas differ slightly</span></span>
-<span id="cb18-10"><a href="#cb18-10" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">stack_tables</span>(<span class="st">&quot;all_years&quot;</span>,</span>
-<span id="cb18-11"><a href="#cb18-11" tabindex="-1"></a>  <span class="at">tables =</span> <span class="fu">c</span>(<span class="st">&quot;calves_2022&quot;</span>, <span class="st">&quot;calves_2023&quot;</span>),</span>
-<span id="cb18-12"><a href="#cb18-12" tabindex="-1"></a>  <span class="at">.fill  =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb18-13"><a href="#cb18-13" tabindex="-1"></a></span>
-<span id="cb18-14"><a href="#cb18-14" tabindex="-1"></a><span class="co"># Join two tables</span></span>
-<span id="cb18-15"><a href="#cb18-15" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">merge_tables</span>(<span class="st">&quot;combined&quot;</span>,</span>
-<span id="cb18-16"><a href="#cb18-16" tabindex="-1"></a>  <span class="at">left  =</span> <span class="st">&quot;monthly&quot;</span>,</span>
-<span id="cb18-17"><a href="#cb18-17" tabindex="-1"></a>  <span class="at">right =</span> <span class="st">&quot;county_totals&quot;</span>,</span>
-<span id="cb18-18"><a href="#cb18-18" tabindex="-1"></a>  <span class="at">by    =</span> <span class="st">&quot;month&quot;</span>)</span></code></pre></div>
+<span id="cb18-5"><a href="#cb18-5" tabindex="-1"></a><span class="co"># Row-bind tables. Columns are matched by name and any a table lacks are</span></span>
+<span id="cb18-6"><a href="#cb18-6" tabindex="-1"></a><span class="co"># filled with NA (dplyr::bind_rows)</span></span>
+<span id="cb18-7"><a href="#cb18-7" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">stack_tables</span>(<span class="st">&quot;all_years&quot;</span>,</span>
+<span id="cb18-8"><a href="#cb18-8" tabindex="-1"></a>  <span class="at">tables =</span> <span class="fu">c</span>(<span class="st">&quot;calves_2022&quot;</span>, <span class="st">&quot;calves_2023&quot;</span>, <span class="st">&quot;calves_2024&quot;</span>))</span>
+<span id="cb18-9"><a href="#cb18-9" tabindex="-1"></a></span>
+<span id="cb18-10"><a href="#cb18-10" tabindex="-1"></a><span class="co"># Join two tables: type is &quot;inner&quot; (default), &quot;left&quot;, &quot;right&quot; or &quot;full&quot;</span></span>
+<span id="cb18-11"><a href="#cb18-11" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">merge_tables</span>(<span class="st">&quot;combined&quot;</span>,</span>
+<span id="cb18-12"><a href="#cb18-12" tabindex="-1"></a>  <span class="at">left  =</span> <span class="st">&quot;monthly&quot;</span>,</span>
+<span id="cb18-13"><a href="#cb18-13" tabindex="-1"></a>  <span class="at">right =</span> <span class="st">&quot;county_totals&quot;</span>,</span>
+<span id="cb18-14"><a href="#cb18-14" tabindex="-1"></a>  <span class="at">by    =</span> <span class="st">&quot;month&quot;</span>,</span>
+<span id="cb18-15"><a href="#cb18-15" tabindex="-1"></a>  <span class="at">type  =</span> <span class="st">&quot;left&quot;</span>)</span></code></pre></div>
+<p>Under the hood these steps are thin, recorded wrappers around
+<code>dplyr</code> and <code>tidyr</code>: <code>rename_columns()</code>
+is <code>dplyr::rename()</code>, <code>add_column()</code> is
+<code>dplyr::mutate()</code>, <code>filter_rows()</code> is
+<code>dplyr::filter()</code>, <code>fill_down()</code> is
+<code>tidyr::fill()</code>, <code>split_column()</code> is
+<code>tidyr::separate()</code>, and <code>stack_tables()</code> and
+<code>merge_tables()</code> are <code>dplyr::bind_rows()</code> and the
+<code>dplyr</code> joins. What macrox adds is that each call is written
+into the macro, so it replays on the next PDF.
+<code>clean_numbers()</code> is the exception: it handles currency
+symbols, <code>(1,234)</code> negatives and dashes that
+<code>readr::parse_number()</code> does not.</p>
+<p>Expressions in <code>add_column()</code> and
+<code>filter_rows()</code> can use the table’s columns directly, as in
+<code>dplyr</code>. A row whose <code>filter_rows()</code> condition is
+<code>NA</code> is kept, not removed.</p>
 <hr />
 </div>
 <div id="data-validation" class="section level2">
