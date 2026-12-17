@@ -105,9 +105,13 @@ macrox_ui <- function(id, title = "PDF \u00b7 Table Extractor", height = "600px"
           )
         ),
 
-        shiny::selectInput(ns("method"), "Extraction method",
-                           choices = c("lattice", "stream", "bbox"),
-                           selected = "bbox"),
+        # LLM and Local model are methods of their own
+        shiny::conditionalPanel(
+          paste0("['LLM', 'Local model'].indexOf(input['", ns("select_method"), "']) === -1"),
+          shiny::selectInput(ns("method"), "Extraction method",
+                             choices = c("lattice", "stream", "bbox"),
+                             selected = "bbox")
+        ),
 
         shiny::actionButton(ns("extract_btn"), "Extract",
                             icon  = shiny::icon("table"),
