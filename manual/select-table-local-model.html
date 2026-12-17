@@ -53,7 +53,8 @@ pages use OCR.
   label,
   page,
   table_index = 1L,
-  ocr = c("auto", "off")
+  ocr = c("auto", "off"),
+  backend = NULL
 )</code></pre>
 <h2 id="sec:arguments" class="unnumbered">Arguments</h2>
 <table class="desc-table" role = "presentation">
@@ -76,8 +77,16 @@ pages use OCR.
 </td></tr>
 <tr><td><code>ocr</code></td>
 <td>
-<p><code>"auto"</code> (default) lets LiteParse OCR pages with no text layer;
-<code>"off"</code> never OCRs.</p>
+<p>LiteParse only: <code>"auto"</code> (default) lets it OCR pages with no
+text layer; <code>"off"</code> never OCRs. Pleias-OCR always reads a picture of the
+page.</p>
+</td></tr>
+<tr><td><code>backend</code></td>
+<td>
+<p><code>"liteparse"</code> or <code>"pleias"</code>. <code>NULL</code> (default) uses
+<code>options(macrox.local_model_backend)</code> if set, otherwise whichever is
+installed (<code>liteparse</code> first). The backend is recorded in the macro step,
+so a replay uses the same one.</p>
 </td></tr>
 </table>
 <h2 id="sec:details" class="unnumbered">Details</h2>

@@ -48,7 +48,8 @@ agent/programmatic use.
   pages = NULL,
   method = c("lattice", "stream", "local_model"),
   min_rows = 1L,
-  max_header_chars = 40L
+  max_header_chars = 40L,
+  backend = NULL
 )</code></pre>
 <h2 id="sec:arguments" class="unnumbered">Arguments</h2>
 <table class="desc-table" role = "presentation">
@@ -73,6 +74,11 @@ agent/programmatic use.
 <td>
 <p>Maximum first-column name length before skipping
 (default <code>40</code>). Ignored when <code>method = "local_model"</code>.</p>
+</td></tr>
+<tr><td><code>backend</code></td>
+<td>
+<p>For <code>method = "local_model"</code>: <code>"liteparse"</code> or <code>"pleias"</code>.
+<code>NULL</code> uses the installed one.</p>
 </td></tr>
 </table>
 <h2 id="sec:value" class="unnumbered">Value</h2>

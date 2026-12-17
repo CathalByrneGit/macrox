@@ -49,7 +49,8 @@ This function is NOT recorded in the macro — it is for exploration only.
   pages = NULL,
   method = c("lattice", "stream", "local_model"),
   min_rows = 1L,
-  max_header_chars = 40L
+  max_header_chars = 40L,
+  backend = NULL
 )</code></pre>
 <h2 id="sec:arguments" class="unnumbered">Arguments</h2>
 <table class="desc-table" role = "presentation">
@@ -77,6 +78,11 @@ and stored. Default <code>1</code>. Set to <code>0</code> to see everything.</p>
 <p>Maximum character length allowed for the first
 column name before the table is flagged as a likely chart/figure and
 skipped. Default <code>40</code>. Set to <code>Inf</code> to disable. (Lattice/stream only.)</p>
+</td></tr>
+<tr><td><code>backend</code></td>
+<td>
+<p>For <code>method = "local_model"</code>: <code>"liteparse"</code> or <code>"pleias"</code>
+(see <code><a href="setup-local-model.html">setup_local_model()</a></code>). <code>NULL</code> uses the installed one.</p>
 </td></tr>
 </table>
 <h2 id="sec:details" class="unnumbered">Details</h2>

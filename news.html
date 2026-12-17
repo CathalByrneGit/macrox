@@ -34,6 +34,7 @@
 <li><a href="#sec:macrox-0-1-0">macrox 0.1.0</a>
 <ul>
 <li><a href="#sec:new">New</a></li>
+<li><a href="#sec:pleias-ocr-backend-for-local-model">Pleias-OCR backend for local_model</a></li>
 <li><a href="#sec:licence-notice-for-local-model">Licence notice for local_model</a></li>
 <li><a href="#sec:shiny-app">Shiny app</a></li>
 <li><a href="#sec:post-extraction-steps-now-use-dplyr-and-tidyr">Post-extraction steps now use dplyr and tidyr</a></li>
@@ -59,6 +60,23 @@ app (Extract panel and the module’s new “Local model” tab) support
 <code>method = &quot;local_model&quot;</code>.</li>
 <li>Macros record and replay <code>select_table_local_model</code> steps.</li>
 </ul>
+<h3 id="sec:pleias-ocr-backend-for-local-model" class="unnumbered">Pleias-OCR backend for local_model</h3>
+<p><code>local_model</code> now has two backends: <code>&quot;liteparse&quot;</code> (as before) and <code>&quot;pleias&quot;</code>,
+which runs Pleias-OCR (MIT licensed, ONNX, CPU, about 115 MB) on a picture of the
+page. It reads scans and photos, and returns table positions even without a text
+layer. <code>setup_local_model(&quot;pleias&quot;)</code> creates a private Python environment,
+installs <code>onnxruntime</code> and friends, and downloads the model from Hugging Face at
+a pinned revision. <code>select_table_local_model()</code>, <code>detect_tables()</code>,
+<code>detect_tables_quietly()</code> and <code>test_extraction()</code> take <code>backend</code>, the macro step
+records it, and the Shiny app has a Backend menu. With no <code>backend</code>, macrox uses
+<code>options(macrox.local_model_backend)</code>, otherwise whichever is installed
+(<code>liteparse</code> first when both are). Licences differ: each backend shows its own
+terms at setup. Because Pleias reads a picture it can misread numbers (it
+returned <code>-3.2%</code> for <code>3.2%</code>); when the PDF has a text layer, each number is
+checked against it, a spurious minus sign is corrected, and any other number
+not in the text is reported. On eight further pages of our test report Pleias
+found tables on all eight where LiteParse found them on four, with about 0.5%
+of cells wrong.</p>
 <h3 id="sec:licence-notice-for-local-model" class="unnumbered">Licence notice for local_model</h3>
 <p>The OCRia-nano model that <code>local_model</code> downloads is not under macrox’s MIT
 licence. Its licence limits use by organisations above US$2 million in revenue

@@ -83,13 +83,13 @@ The **method** controls *how* the table is read:
 | `lattice` | Clean tables with visible grid lines (needs Java, through tabulapdf). |
 | `stream` | Tables aligned with spaces rather than lines (tabulapdf). |
 | `llm` | Complex or scanned layouts, using an LLM that reads an image of the page. Needs an API key. |
-| `local_model` | A small offline table-structure model for spanning headers, tight columns and scans. Run `setup_local_model()` once first. |
+| `local_model` | Small offline table-structure models (`pleias` or `liteparse`) for spanning headers, tight columns and scans. Run `setup_local_model()` once first. |
 
 ### Let the model find the tables
 
-With the `local_model` method selected, the Box, Index and Fuzzy options disappear and macrox finds the tables on the page for you. The model it uses has its own licence, which limits use by larger organisations and in competing services; see `?setup_local_model` before relying on it.
+With the `local_model` method selected, the Box, Index and Fuzzy options disappear and macrox finds the tables on the page for you. A **Backend** menu picks the model: `pleias` (MIT licensed, reads a picture of the page, so it also works on scans) or `liteparse` (the OCRia-nano model, which has its own licence with limits on larger organisations and competing services). Each needs `setup_local_model()` once; see `?setup_local_model`. Switching backend clears the detected tables so the next page uses the one you chose.
 
-```{r shot-local-model, echo = FALSE, eval = TRUE, fig.alt = "The Extract tab on page 9 with local_model selected. A dashed amber box numbered 1 outlines the calf births table on the page. Beside it, a card reads Table 1, 27 by 9, with a Table index field below, and a progress bar and page chips p.9, p.10, p.12 and others show a scan of the whole document in progress."}
+```{r shot-local-model, echo = FALSE, eval = TRUE, fig.alt = "The Extract tab on page 9 with local_model selected. A dashed amber box numbered 1 outlines the calf births table on the page. Beside it, a card reads Table 1, 27 by 9. Below it are a Backend menu set to pleias (MIT licensed), a Table index field, a Detect tables checkbox and a Scan whole document button, with a single page chip, p.9."}
 shot("app-local-model.png")
 ```
 
