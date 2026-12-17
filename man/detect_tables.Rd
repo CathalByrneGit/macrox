@@ -9,7 +9,8 @@ detect_tables(
   pages = NULL,
   method = c("lattice", "stream", "local_model"),
   min_rows = 1L,
-  max_header_chars = 40L
+  max_header_chars = 40L,
+  backend = NULL
 )
 }
 \arguments{
@@ -27,6 +28,9 @@ and stored. Default \code{1}. Set to \code{0} to see everything.}
 \item{max_header_chars}{Maximum character length allowed for the first
 column name before the table is flagged as a likely chart/figure and
 skipped. Default \code{40}. Set to \code{Inf} to disable. (Lattice/stream only.)}
+
+\item{backend}{For \code{method = "local_model"}: \code{"liteparse"} or \code{"pleias"}
+(see \code{\link[=setup_local_model]{setup_local_model()}}). \code{NULL} uses the installed one.}
 }
 \value{
 \code{sess} invisibly (not recorded).

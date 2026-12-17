@@ -107,22 +107,42 @@ If Java is not available, macrox falls back to `bbox` with a warning.
 
 ## `local_model` {#local_model}
 
-A small learned table-structure model (LiteParse with OCRia-nano, about 60 MB of ONNX weights) that runs on CPU as a subprocess. It predicts the cell grid, so spanning headers and closely spaced numeric columns stay separate where `bbox` merges them (the "10,443 21,997 3,753" problem). Born-digital pages are read from the PDF text layer; scans fall back to OCR.
+Small learned table-structure models that run on CPU as a subprocess. They predict the cell grid, so spanning headers and closely spaced numeric columns stay separate where `bbox` merges them (the "10,443 21,997 3,753" problem). There are two backends, and you can install both:
 
-> **Model licence.** The `local_model` engine runs LiteParse (Apache-2.0) with LlamaIndex's OCRia-nano model, which is **not** under macrox's MIT licence. Its licence (a modified Open RAIL-M) does not allow use if you, your employer or an affiliated entity had more than US$2 million in revenue last year or has raised more than US$2 million, unless the use is personal or for research, and it does not allow use in a competing document-parsing service at any size. macrox does not bundle the model; `setup_local_model()` downloads it and shows these terms, and a copy of the licence is saved with it. See `?setup_local_model`, read the licence, and contact LlamaIndex about commercial use. This is a summary, not legal advice.
+| Backend | Model | Size | Reads | Licence |
+|---|---|---|---|---|
+| `pleias` | Pleias-OCR (ONNX) | about 115 MB | a picture of the page, so scans and photos work, and it returns table positions without a text layer | MIT |
+| `liteparse` | LiteParse + OCRia-nano (ONNX) | about 60 MB | the PDF text layer on born-digital pages, OCR on scans | the OCRia-nano model has its own restrictive licence |
 
-On the AIM report's calf-births table it returned all 216 numeric cells correctly in about 1.5 s per page, compared with 21 s for Docling and about 42 s for PaddleOCR on the same 4-core machine (neither is supported by macrox).
+Each backend shows its licence terms when you set it up, and the full text is in `?setup_local_model`. In short, the OCRia-nano model may not be used by anyone whose employer or affiliated entity had more than US$2 million in revenue last year or has raised more than US$2 million (unless the use is personal or for research), nor in a competing document-parsing service at any size; Pleias-OCR has no such limits. macrox does not bundle either model. This is a summary, not legal advice.
+
+On the AIM report's calf-births table (page 9, 216 numeric cells, 4 CPU cores) both backends return a 27 × 9 table in 1 to 3 s per page. LiteParse's numbers all match the PDF, because they come from the text layer. Pleias misread two percentages with a spurious minus sign (`-3.2%` for `3.2%`).
+
+Across eight more pages of the same report (10, 11, 12, 14, 15, 18, 22 and 30), scored against the PDF's text layer:
+
+| | `liteparse` | `pleias` |
+|---|---|---|
+| Pages where a table was found | 4 of 8 | 8 of 8 |
+| Numbers returned | exact on every cell it returned | 1,283, of which all but 4 matched the PDF text (one sign error was corrected automatically; the other four, on page 15, were not) |
+
+So on this document LiteParse was exact but missed half of the pages with tables, while Pleias found them all at the cost of a small error rate (about 0.5% of cells overall, counting page 9). Pleias also found tables on more pages of the whole report (49 of 64 against 25), which we did not check one by one. This is one document, not a benchmark.
+
+To guard against the misreads, when the PDF has a text layer macrox checks each Pleias number against it. A cell with a leading minus that is not in the text, but whose unsigned form is, is corrected, and any other number that is not in the text is reported ("may be OCR errors") so you can check it against the page. Pages with no text layer (scans) cannot be checked this way, so check signs and totals there yourself.
 
 ```{r lmc, eval = FALSE}
-setup_local_model()   # once: pip install liteparse + model (about 60 MB)
+setup_local_model("pleias")      # once per backend (about 115 MB)
+setup_local_model("liteparse")   # (about 60 MB)
 
-sess |> select_table_local_model("calves", page = 9)
+sess |> select_table_local_model("calves", page = 9, backend = "pleias")
 
-# Scan a range of pages (one LiteParse call per page)
-sess |> detect_tables(pages = 8:12, method = "local_model")
+# Scan a range of pages (one call per page)
+sess |> detect_tables(pages = 8:12, method = "local_model", backend = "pleias")
+
+# Or choose once for the session
+options(macrox.local_model_backend = "pleias")
 ```
 
-Multi-level headers are joined with `.`, e.g. `Calves.born.to.Beef.Bull.Male`. No reticulate is needed. If you already have `lit` on your `PATH`, or set `options(macrox.lit_path = ...)` / `MACROX_LIT`, `setup_local_model()` is not required.
+The backend is recorded in the macro step, so a replay uses the same one. If you leave `backend` out, macrox uses `options(macrox.local_model_backend)` if set, otherwise whichever is installed (`liteparse` first when both are). Multi-level headers are joined with `.`, e.g. `Calves.born.to.Beef.Bull.Male`. No reticulate is needed. If you already have `lit` on your `PATH`, or set `options(macrox.lit_path = ...)` / `MACROX_LIT`, LiteParse's setup is not required; `options(macrox.pleias_python = ...)` and `options(macrox.pleias_model_dir = ...)` do the same for Pleias.
 
 ### local_model vs LLM
 

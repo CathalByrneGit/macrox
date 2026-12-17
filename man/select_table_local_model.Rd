@@ -9,7 +9,8 @@ select_table_local_model(
   label,
   page,
   table_index = 1L,
-  ocr = c("auto", "off")
+  ocr = c("auto", "off"),
+  backend = NULL
 )
 }
 \arguments{
@@ -22,8 +23,14 @@ select_table_local_model(
 \item{table_index}{Which table to use when several are found on the page
 (default 1).}
 
-\item{ocr}{\code{"auto"} (default) lets LiteParse OCR pages with no text layer;
-\code{"off"} never OCRs.}
+\item{ocr}{LiteParse only: \code{"auto"} (default) lets it OCR pages with no
+text layer; \code{"off"} never OCRs. Pleias-OCR always reads a picture of the
+page.}
+
+\item{backend}{\code{"liteparse"} or \code{"pleias"}. \code{NULL} (default) uses
+\code{options(macrox.local_model_backend)} if set, otherwise whichever is
+installed (\code{liteparse} first). The backend is recorded in the macro step,
+so a replay uses the same one.}
 }
 \value{
 \code{sess} invisibly (step is recorded).

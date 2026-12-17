@@ -17,11 +17,14 @@
 #' @param max_header_chars Maximum character length allowed for the first
 #'   column name before the table is flagged as a likely chart/figure and
 #'   skipped. Default `40`. Set to `Inf` to disable. (Lattice/stream only.)
+#' @param backend For `method = "local_model"`: `"liteparse"` or `"pleias"`
+#'   (see [setup_local_model()]). `NULL` uses the installed one.
 #' @return `sess` invisibly (not recorded).
 #' @export
 detect_tables <- function(sess, pages = NULL,
                            method = c("lattice", "stream", "local_model"),
-                           min_rows = 1L, max_header_chars = 40L) {
+                           min_rows = 1L, max_header_chars = 40L,
+                           backend = NULL) {
   method  <- match.arg(method)
   info    <- pdftools::pdf_info(sess$path)
   n_pages <- info$pages
@@ -37,7 +40,7 @@ detect_tables <- function(sess, pages = NULL,
   if (method == "local_model") {
     for (pg in pages) {
       tbls <- tryCatch(
-        .lm_page_tables(sess$path, pg, bbox = TRUE),
+        .lm_page_tables(sess$path, pg, bbox = TRUE, backend = backend),
         error = function(e) {
           cli::cli_warn("Page {pg}: local_model failed \u2014 {conditionMessage(e)}")
           list()
@@ -126,11 +129,14 @@ detect_tables <- function(sess, pages = NULL,
 #' @param min_rows Minimum data rows required (default `1`).
 #' @param max_header_chars Maximum first-column name length before skipping
 #'   (default `40`). Ignored when `method = "local_model"`.
+#' @param backend For `method = "local_model"`: `"liteparse"` or `"pleias"`.
+#'   `NULL` uses the installed one.
 #' @return Named list: page number (character) → list of data frames.
 #' @export
 detect_tables_quietly <- function(path, pages = NULL,
                                    method = c("lattice", "stream", "local_model"),
-                                   min_rows = 1L, max_header_chars = 40L) {
+                                   min_rows = 1L, max_header_chars = 40L,
+                                   backend = NULL) {
   method  <- match.arg(method)
   info    <- pdftools::pdf_info(path)
   n_pages <- info$pages
@@ -140,7 +146,7 @@ detect_tables_quietly <- function(path, pages = NULL,
 
   if (method == "local_model") {
     for (pg in pages) {
-      tbls <- tryCatch(.lm_page_tables(path, pg, bbox = TRUE), error = function(e) list())
+      tbls <- tryCatch(.lm_page_tables(path, pg, bbox = TRUE, backend = backend), error = function(e) list())
       keep <- Filter(function(df) nrow(df) >= min_rows, tbls)
       if (length(keep) > 0L) out[[as.character(pg)]] <- keep
     }
