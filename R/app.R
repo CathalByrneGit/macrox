@@ -65,6 +65,23 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
   } |> bslib::bs_add_rules(rules)
 }
 
+# shinyFilesButton() bundles shinyFiles.js in a singleton(), but bslib renders
+# the sidebar and the tabs separately, so the singletons are not merged and the
+# script loads twice. Every click then opens two stacked file browsers. Keep
+# only the <button> here and load the assets once, via .sf_assets().
+.sf_button <- function(...) {
+  tags <- shinyFiles::shinyFilesButton(...)
+  Find(function(x) inherits(x, "shiny.tag") && identical(x$name, "button"), tags)
+}
+
+.sf_assets <- function() {
+  shiny::tags$head(
+    shiny::tags$script(src = "sF/shinyFiles.js"),
+    shiny::tags$link(rel = "stylesheet", type = "text/css", href = "sF/styles.css"),
+    shiny::tags$link(rel = "stylesheet", type = "text/css", href = "sF/fileIcons.css")
+  )
+}
+
 # --------------------------------------------------------------------------- #
 #  UI                                                                          #
 # --------------------------------------------------------------------------- #
@@ -89,7 +106,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     ),
 
     shiny::div(class = "section-label", "PDF File"),
-    shinyFiles::shinyFilesButton(
+    .sf_button(
       "pdf_select",
       label    = "Choose PDF\u2026",
       title    = "Select a PDF file",
@@ -221,156 +238,6 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
       )
     ),
 
-    # ── Replay ──
-    bslib::nav_panel(
-      title = "Replay",
-      icon  = shiny::icon("rotate"),
-      shiny::tagList(
-        bslib::layout_column_wrap(
-          width = 1/2,
-          bslib::card(
-            bslib::card_header(shiny::icon("rotate"), " Replay a macro"),
-            bslib::card_body(
-              shiny::p(class = "text-muted small",
-                "Select a macro file and a PDF to replay it against. ",
-                "All extracted tables will appear in the Tables tab."),
-              shinyFiles::shinyFilesButton(
-                "replay_macro_file", label = "Choose macro (.yml)\u2026",
-                title = "Select a YAML macro",
-                multiple = FALSE, filetype = list(YAML = c("yml", "yaml")),
-                icon = shiny::icon("code"),
-                class = "btn-outline-secondary w-100 mb-2"
-              ),
-              shiny::uiOutput("replay_macro_status"),
-              shiny::hr(),
-              shinyFiles::shinyFilesButton(
-                "replay_pdf_file", label = "Choose PDF\u2026",
-                title = "Select a PDF to replay against",
-                multiple = FALSE, filetype = list(PDF = "pdf"),
-                icon = shiny::icon("file-pdf"),
-                class = "btn-outline-secondary w-100 mb-2"
-              ),
-              shiny::uiOutput("replay_pdf_status")
-            ),
-            bslib::card_footer(
-              shiny::actionButton("do_replay", "Run Replay",
-                                  icon  = shiny::icon("play"),
-                                  class = "btn-warning w-100")
-            )
-          ),
-          bslib::card(
-            bslib::card_header(shiny::icon("list"), " Replay log"),
-            bslib::card_body(
-              shiny::verbatimTextOutput("replay_log")
-            )
-          )
-        ),
-
-        # ── Diff ──────────────────────────────────────────────────────────
-        bslib::card(
-          class = "mt-3",
-          bslib::card_header(shiny::icon("code-compare"), " Diff \u2014 compare macro output across two files"),
-          bslib::card_body(
-            shiny::p(class = "text-muted small",
-              "Run the same macro against two PDFs and see a side-by-side comparison of row counts, ",
-              "added/removed tables, and cell-level changes."),
-            bslib::layout_column_wrap(
-              width = 1/3,
-              shiny::div(
-                shinyFiles::shinyFilesButton(
-                  "diff_macro_file", label = "Macro (.yml)\u2026",
-                  title = "Select a YAML macro", multiple = FALSE,
-                  filetype = list(YAML = c("yml", "yaml")),
-                  icon = shiny::icon("code"),
-                  class = "btn-outline-secondary w-100 mb-1"
-                ),
-                shiny::uiOutput("diff_macro_status")
-              ),
-              shiny::div(
-                shinyFiles::shinyFilesButton(
-                  "diff_pdf1", label = "Reference PDF (A)\u2026",
-                  title = "Select reference PDF", multiple = FALSE,
-                  filetype = list(PDF = "pdf"),
-                  icon = shiny::icon("file-pdf"),
-                  class = "btn-outline-secondary w-100 mb-1"
-                ),
-                shiny::uiOutput("diff_pdf1_status")
-              ),
-              shiny::div(
-                shinyFiles::shinyFilesButton(
-                  "diff_pdf2", label = "New PDF (B)\u2026",
-                  title = "Select comparison PDF", multiple = FALSE,
-                  filetype = list(PDF = "pdf"),
-                  icon = shiny::icon("file-pdf"),
-                  class = "btn-outline-secondary w-100 mb-1"
-                ),
-                shiny::uiOutput("diff_pdf2_status")
-              )
-            )
-          ),
-          bslib::card_footer(
-            shiny::actionButton("do_diff", "Run Diff",
-                                icon  = shiny::icon("code-compare"),
-                                class = "btn-outline-primary")
-          ),
-          bslib::card_body(
-            shiny::uiOutput("diff_results_ui")
-          )
-        )
-      )
-    ),
-
-    # ── Batch ──
-    bslib::nav_panel(
-      title = "Batch",
-      icon  = shiny::icon("layer-group"),
-      bslib::layout_column_wrap(
-        width = 1/2,
-        bslib::card(
-          bslib::card_header(shiny::icon("layer-group"), " Batch replay"),
-          bslib::card_body(
-            shiny::p(class = "text-muted small",
-              "Replay one macro against multiple PDFs. Results download as a zip of CSVs or an Excel workbook."),
-            shinyFiles::shinyFilesButton(
-              "batch_macro_file", label = "Choose macro (.yml)\u2026",
-              title = "Select a YAML macro", multiple = FALSE,
-              filetype = list(YAML = c("yml", "yaml")),
-              icon = shiny::icon("code"),
-              class = "btn-outline-secondary w-100 mb-2"
-            ),
-            shiny::uiOutput("batch_macro_status"),
-            shiny::hr(),
-            shinyFiles::shinyFilesButton(
-              "batch_pdf_files", label = "Choose PDFs\u2026",
-              title = "Select PDF files", multiple = TRUE,
-              filetype = list(PDF = "pdf"),
-              icon = shiny::icon("folder-open"),
-              class = "btn-outline-secondary w-100 mb-2"
-            ),
-            shiny::uiOutput("batch_pdf_status")
-          ),
-          bslib::card_footer(
-            shiny::div(
-              class = "d-flex gap-2",
-              shiny::actionButton("do_batch", "Run Batch",
-                                  icon  = shiny::icon("play"),
-                                  class = "btn-warning"),
-              shiny::downloadButton("dl_batch_xlsx", "Excel",
-                                    class = "btn-outline-success btn-sm"),
-              shiny::downloadButton("dl_batch_zip",  "ZIP of CSVs",
-                                    class = "btn-outline-success btn-sm")
-            )
-          )
-        ),
-        bslib::card(
-          bslib::card_header(shiny::icon("table-list"), " Batch results"),
-          bslib::card_body(
-            shiny::uiOutput("batch_results_ui")
-          )
-        )
-      )
-    ),
-
     # ── Export ──
     bslib::nav_panel(
       title = "Export",
@@ -445,6 +312,146 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
                                   class = "btn-outline-warning btn-sm",
                                   icon  = shiny::icon("floppy-disk"))
             )
+          )
+        )
+      )
+    ),
+
+    # ── Run macro: one macro picker shared by replay, batch and compare ──
+    bslib::nav_panel(
+      title = "Run macro",
+      icon  = shiny::icon("play"),
+      bslib::card(
+        fill = FALSE,
+        bslib::card_header(shiny::icon("code"), " Macro"),
+        bslib::card_body(
+          shiny::div(
+            class = "d-flex align-items-center gap-3",
+            .sf_button(
+              "run_macro_file", label = "Choose macro (.yml)\u2026",
+              title = "Select a YAML macro",
+              multiple = FALSE, filetype = list(YAML = c("yml", "yaml")),
+              icon = shiny::icon("code"),
+              class = "btn-outline-secondary"
+            ),
+            shiny::uiOutput("run_macro_status")
+          )
+        )
+      ),
+      bslib::navset_underline(
+        id = "run_tabs",
+
+        bslib::nav_panel(
+          "One PDF",
+          bslib::layout_column_wrap(
+            width = 1/2,
+            class = "mt-3",
+            bslib::card(
+              bslib::card_header(shiny::icon("rotate"), " Replay"),
+              bslib::card_body(
+                shiny::p(class = "text-muted small",
+                  "Run the macro against one PDF. ",
+                  "All extracted tables will appear in the Tables tab."),
+                .sf_button(
+                  "replay_pdf_file", label = "Choose PDF\u2026",
+                  title = "Select a PDF to replay against",
+                  multiple = FALSE, filetype = list(PDF = "pdf"),
+                  icon = shiny::icon("file-pdf"),
+                  class = "btn-outline-secondary w-100 mb-2"
+                ),
+                shiny::uiOutput("replay_pdf_status")
+              ),
+              bslib::card_footer(
+                shiny::actionButton("do_replay", "Run Replay",
+                                    icon  = shiny::icon("play"),
+                                    class = "btn-warning w-100")
+              )
+            ),
+            bslib::card(
+              bslib::card_header(shiny::icon("list"), " Replay log"),
+              bslib::card_body(shiny::verbatimTextOutput("replay_log"))
+            )
+          )
+        ),
+
+        bslib::nav_panel(
+          "Many PDFs",
+          bslib::layout_column_wrap(
+            width = 1/2,
+            class = "mt-3",
+            bslib::card(
+              bslib::card_header(shiny::icon("layer-group"), " Batch replay"),
+              bslib::card_body(
+                shiny::p(class = "text-muted small",
+                  "Run the macro against several PDFs. Results download as a zip of CSVs or an Excel workbook."),
+                .sf_button(
+                  "batch_pdf_files", label = "Choose PDFs\u2026",
+                  title = "Select PDF files", multiple = TRUE,
+                  filetype = list(PDF = "pdf"),
+                  icon = shiny::icon("folder-open"),
+                  class = "btn-outline-secondary w-100 mb-2"
+                ),
+                shiny::uiOutput("batch_pdf_status")
+              ),
+              bslib::card_footer(
+                shiny::div(
+                  class = "d-flex gap-2",
+                  shiny::actionButton("do_batch", "Run Batch",
+                                      icon  = shiny::icon("play"),
+                                      class = "btn-warning"),
+                  shiny::downloadButton("dl_batch_xlsx", "Excel",
+                                        class = "btn-outline-success btn-sm"),
+                  shiny::downloadButton("dl_batch_zip",  "ZIP of CSVs",
+                                        class = "btn-outline-success btn-sm")
+                )
+              )
+            ),
+            bslib::card(
+              bslib::card_header(shiny::icon("table-list"), " Batch results"),
+              bslib::card_body(shiny::uiOutput("batch_results_ui"))
+            )
+          )
+        ),
+
+        bslib::nav_panel(
+          "Compare",
+          bslib::card(
+            class = "mt-3",
+            bslib::card_header(shiny::icon("code-compare"), " Compare two PDFs"),
+            bslib::card_body(
+              shiny::p(class = "text-muted small",
+                "Run the macro against two PDFs and compare row counts, ",
+                "added/removed tables, and cell-level changes."),
+              bslib::layout_column_wrap(
+                width = 1/2,
+                shiny::div(
+                  .sf_button(
+                    "diff_pdf1", label = "Reference PDF (A)\u2026",
+                    title = "Select reference PDF", multiple = FALSE,
+                    filetype = list(PDF = "pdf"),
+                    icon = shiny::icon("file-pdf"),
+                    class = "btn-outline-secondary w-100 mb-1"
+                  ),
+                  shiny::uiOutput("diff_pdf1_status")
+                ),
+                shiny::div(
+                  .sf_button(
+                    "diff_pdf2", label = "New PDF (B)\u2026",
+                    title = "Select comparison PDF", multiple = FALSE,
+                    filetype = list(PDF = "pdf"),
+                    icon = shiny::icon("file-pdf"),
+                    class = "btn-outline-secondary w-100 mb-1"
+                  ),
+                  shiny::uiOutput("diff_pdf2_status")
+                )
+              )
+            ),
+            bslib::card_footer(
+              shiny::actionButton("do_diff", "Run Compare",
+                                  icon  = shiny::icon("code-compare"),
+                                  class = "btn-warning")
+            ),
+            bslib::card_body(shiny::uiOutput("diff_results_ui"))
           )
         )
       )
@@ -621,13 +628,17 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
         "padding:.55rem 1rem;border-radius:.45rem;",
         "box-shadow:0 2px 12px rgba(0,0,0,.45);"
       ),
-      class = "d-flex align-items-center gap-2",
-      shiny::div(class = "spinner-border spinner-border-sm text-warning", role = "status",
-                 shiny::tags$span(class = "visually-hidden", "Extracting...")),
-      shiny::tags$span(
-        "Extracting\u2026 ",
-        shiny::tags$span(id = "extract_timer_display", "0"),
-        "s"
+      # d-flex goes on an inner div: it is display:flex !important, which would
+      # override the display:none that shinyjs::hide() sets.
+      shiny::div(
+        class = "d-flex align-items-center gap-2",
+        shiny::div(class = "spinner-border spinner-border-sm text-warning", role = "status",
+                   shiny::tags$span(class = "visually-hidden", "Extracting...")),
+        shiny::tags$span(
+          "Extracting\u2026 ",
+          shiny::tags$span(id = "extract_timer_display", "0"),
+          "s"
+        )
       )
     )
   )
@@ -641,10 +652,12 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
         "padding:.55rem 1rem;border-radius:.45rem;",
         "box-shadow:0 2px 12px rgba(0,0,0,.45);"
       ),
-      class = "d-flex align-items-center gap-2",
-      shiny::div(class = "spinner-border spinner-border-sm text-warning", role = "status",
-                 shiny::tags$span(class = "visually-hidden", "Processing...")),
-      shiny::tags$span(id = "item_spinner_text", "Extracting item\u2026")
+      shiny::div(
+        class = "d-flex align-items-center gap-2",
+        shiny::div(class = "spinner-border spinner-border-sm text-warning", role = "status",
+                   shiny::tags$span(class = "visually-hidden", "Processing...")),
+        shiny::tags$span(id = "item_spinner_text", "Extracting item\u2026")
+      )
     )
   )
 
@@ -658,6 +671,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     shiny::tags$head(shiny::tags$script(extract_timer_js)),
     shiny::tags$head(shiny::tags$script(item_spinner_js)),
     pdfjs_head,
+    .sf_assets(),
     shinyjs::useShinyjs(),
     extract_spinner_el,
     item_spinner_el
@@ -694,6 +708,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     edit_item_label = NULL,   # label of the item currently being edited
     undo_stacks     = list(), # per-label list of df snapshots (last 5 before transforms)
     table_meta      = list(), # per-label list(page, area) stored at extraction time
+    just_extracted  = NULL,   # label of the last successful extraction
     step_detail_idx = NULL    # index of the step badge the user clicked
   )
 
@@ -752,7 +767,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     session   = session
   )
 
-  # shinyFiles doesn't auto-close its modal after selection — dismiss it with JS.
+  # Dismiss any open Bootstrap modal once a file has been picked.
   # Bootstrap 5 (used by bslib v5) requires the native API, not jQuery.
   .close_sf_modal <- function() {
     shinyjs::runjs(
@@ -774,6 +789,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     rv$viewer_page <- 1L
     rv$active_area <- NULL
     rv$page_text   <- NULL
+    rv$just_extracted <- NULL
     rv$detect_cache <- list(); rv$scan_results <- NULL
     dq$pages <- integer(0); dq$jobs <- list(); rv$doc_total <- 0L; rv$doc_done <- 0L
     shiny::updateNumericInput(session, "viewer_page", max = rv$n_pages, value = 1)
@@ -795,6 +811,10 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
   })
 
   # ── Page navigation ────────────────────────────────────────────────────────
+  shiny::observeEvent(input$open_extract, {
+    bslib::nav_select("main_tabs", "Extract", session = session)
+  })
+
   shiny::observeEvent(input$viewer_page, {
     req(rv$pdf_path)
     pg <- max(1L, min(as.integer(input$viewer_page), rv$n_pages))
@@ -892,6 +912,15 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
         bslib::card_header(shiny::icon("sliders"), " Extraction controls"),
         bslib::card_body(
           shiny::textInput("ext_label",  "Label",  placeholder = "e.g. calf_monthly"),
+          shiny::conditionalPanel(
+            "input.ext_tab !== 'Struct'",
+            shiny::selectInput("ext_method", "Method",
+                               choices = c("bbox", "lattice", "stream", "llm", "local_model"),
+                               selected = "bbox")
+          ),
+          # local_model finds tables itself: no area, caption or header rows.
+          shiny::conditionalPanel(
+            "input.ext_method != 'local_model'",
           bslib::navset_pill(
             id = "ext_tab",
             bslib::nav_panel("Box",
@@ -950,16 +979,17 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
                 "Annotate: ", shiny::tags$code("[list]"), " for multi-value, ",
                 shiny::tags$code("[v1|v2]"), " for enum. One row per entity found.")
             )
+          )
           ),
           shiny::uiOutput("scan_results_ui"),
           shiny::conditionalPanel(
             "input.ext_tab !== 'Struct'",
-            shiny::selectInput("ext_method", "Method",
-                               choices = c("bbox", "lattice", "stream", "llm", "local_model"),
-                               selected = "bbox"),
             shiny::conditionalPanel(
               "input.ext_method == 'local_model'",
-              shiny::hr(),
+              shiny::p(class = "small mb-2",
+                "Finds tables on the page shown on the left (page ",
+                shiny::textOutput("lm_page_label", inline = TRUE),
+                "). If there is more than one, set Table index to the one you want."),
               shiny::numericInput("local_model_table_index", "Table index", value = 1L, min = 1L, width = "40%"),
               shiny::checkboxInput("auto_detect", "Detect tables when I change page", value = TRUE),
               shiny::div(class = "d-flex gap-2 align-items-center mb-1",
@@ -1007,7 +1037,8 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
           ),
           shiny::actionButton("do_extract", "Extract",
                               icon  = shiny::icon("table"),
-                              class = "btn-warning w-100 mt-2")
+                              class = "btn-warning w-100 mt-2"),
+          shiny::uiOutput("view_table_ui")
         ),
         bslib::card_header(shiny::icon("table"), " Preview", class = "mt-2"),
         bslib::card_body(
@@ -1058,6 +1089,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
   }, deleteFile = TRUE)
 
   output$ep_page_label <- shiny::renderText(rv$viewer_page)
+  output$lm_page_label <- shiny::renderText(rv$viewer_page)
 
   # ── Brush capture bar ─────────────────────────────────────────────────────
   rv_brush <- shiny::reactive({
@@ -1069,19 +1101,43 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
 
 
   output$brush_bar <- shiny::renderUI({
-    area <- tryCatch(rv_brush(), error = function(e) NULL)
-    req(!is.null(area))
+    drawn <- tryCatch(rv_brush(), error = function(e) NULL)
+    # A selection can be freshly drawn, applied to the Box tab, or outlined
+    # after an extraction; the clear button is offered for all three.
+    area <- drawn %||% rv$active_area
+    if (is.null(area) && !isTRUE(rv$area_active)) return(NULL)
     shiny::div(
       class = "p-2 d-flex align-items-center gap-2",
       style = paste0(
         "position:sticky; bottom:0; z-index:10;",
         "background:var(--raised); border-top:1px solid var(--border); font-size:11px;"
       ),
-      shiny::tags$code(sprintf("top=%.0f  left=%.0f  bottom=%.0f  right=%.0f",
-                               area["top"], area["left"], area["bottom"], area["right"])),
-      shiny::actionButton("use_brush", "Use selection",
-                          class = "btn-sm btn-warning ms-auto")
+      if (is.null(area)) shiny::span("Selection applied") else
+        shiny::tags$code(sprintf("top=%.0f  left=%.0f  bottom=%.0f  right=%.0f",
+                                 area[["top"]], area[["left"]], area[["bottom"]], area[["right"]])),
+      if (!is.null(drawn)) shiny::actionButton("use_brush", "Use selection",
+                                               class = "btn-sm btn-warning ms-auto"),
+      shiny::actionButton("clear_selection", NULL, icon = shiny::icon("xmark"),
+                          class = paste("btn-sm btn-outline-secondary",
+                                        if (is.null(drawn)) "ms-auto"),
+                          title = "Remove selection", `aria-label` = "Remove selection")
     )
+  })
+
+  clear_selection <- function() {
+    session$resetBrush("extract_brush")
+    rv$area_active <- FALSE
+    rv$active_area <- NULL
+    shiny::updateNumericInput(session, "ext_top",    value = 0)
+    shiny::updateNumericInput(session, "ext_left",   value = 0)
+    shiny::updateNumericInput(session, "ext_bottom", value = 500)
+    shiny::updateNumericInput(session, "ext_right",  value = 800)
+  }
+
+  shiny::observeEvent(input$clear_selection, clear_selection())
+
+  shiny::observeEvent(input$ext_method, {
+    if (input$ext_method %in% c("llm", "local_model")) clear_selection()
   })
 
   shiny::observeEvent(input$use_brush, {
@@ -1095,6 +1151,9 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     shiny::updateNumericInput(session, "ext_bottom",   value = unname(round(area["bottom"])))
     shiny::updateNumericInput(session, "ext_right",    value = unname(round(area["right"])))
     shiny::updateNumericInput(session, "ext_page_box", value = unname(rv$viewer_page))
+    if (identical(input$ext_method, "local_model")) {
+      shiny::updateSelectInput(session, "ext_method", selected = "bbox")
+    }
     bslib::nav_select("ext_tab", "Box", session = session)
     shiny::showNotification("Box tab filled. Set a label and click Extract.", type = "message")
   })
@@ -1213,7 +1272,11 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
 
       struct_done <- FALSE
 
-      if (tab == "Box") {
+      if (identical(method, "local_model") && !identical(tab, "Struct")) {
+        # The tabs are hidden for local_model; it works on the visible page.
+        page <- as.integer(rv$viewer_page)
+        area <- NULL
+      } else if (tab == "Box") {
         page        <- as.integer(input$ext_page_box)
         header_rows <- as.integer(input$ext_header_rows)
         # Only use area when the user has actively drawn a box for this page;
@@ -1285,11 +1348,13 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
 
       if (method == "local_model") {
         tbl_idx <- as.integer(input$local_model_table_index %||% 1L)
-        tmp <- new.env(parent = emptyenv())
-        tmp$path <- rv$pdf_path; tmp$tables <- list(); tmp$steps <- list()
-        tmp$.replaying <- TRUE; class(tmp) <- "macrox_session"
-        select_table_local_model(tmp, label = label, page = page, table_index = tbl_idx)
-        df <- tmp$tables[[label]]
+        # Reuse the tables auto-detect or the document scan already found on
+        # this page; the model only runs here if there are none.
+        tbls <- rv$detect_cache[[as.character(page)]]
+        if (length(tbls) == 0L) tbls <- lm_page(page)
+        if (length(tbls) == 0L) stop("local_model found no tables on page ", page, ".")
+        df <- tbls[[max(1L, min(tbl_idx, length(tbls)))]]
+        attr(df, "mx_bbox") <- NULL
         if (is.null(df) || nrow(df) == 0) stop("local_model returned no data.")
         rv$tables[[label]] <- df
         new_step <- list(
@@ -1368,9 +1433,28 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
 
     shinyjs::hide("extract_spinner"); shinyjs::runjs("clearInterval(window._etInterval);window._etInterval=null;")
 
+    rv$just_extracted <- if (identical(result, "ok")) label
     if (!identical(result, "ok")) {
       shiny::showNotification(paste("Extraction failed:", result), type = "error")
     }
+  })
+
+  output$view_table_ui <- shiny::renderUI({
+    lbl <- rv$just_extracted
+    if (is.null(lbl) || !lbl %in% names(rv$tables)) return(NULL)
+    shiny::actionButton("view_table", "View in Tables",
+                        icon  = shiny::icon("arrow-right"),
+                        class = "btn-outline-secondary w-100")
+  })
+
+  # The Tables panel only re-renders once it is visible, so the sub-tab to open
+  # is handed to its renderer as well as selected directly.
+  pending_table    <- NULL
+  tables_panel_bump <- shiny::reactiveVal(0L)
+  shiny::observeEvent(input$view_table, {
+    pending_table <<- rv$just_extracted
+    tables_panel_bump(tables_panel_bump() + 1L)
+    bslib::nav_select("main_tabs", "Tables", session = session)
   })
 
   output$extract_preview_dt <- DT::renderDT({
@@ -1423,7 +1507,8 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
           shiny::div(class = "text-muted", style = "font-size:0.75rem",
             paste0(nr, " \u00d7 ", nc, "  ", cols))
         ),
-        shiny::div(class = "d-flex gap-1",
+        # local_model extracts by table index, so neither action applies
+        if (!identical(input$ext_method, "local_model")) shiny::div(class = "d-flex gap-1",
           if (!is.null(attr(it$df, "mx_bbox"))) shiny::actionButton(
             paste0("scan_area_", i), "Area",
             title = "Fill the Box tab with this table's position",
@@ -1456,7 +1541,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     shiny::updateNumericInput(session, "ext_page_idx", value = it$page)
     shiny::updateNumericInput(session, "ext_tbl_idx",  value = it$index)
     shiny::updateNumericInput(session, "local_model_table_index", value = it$index)
-    bslib::nav_select("ext_tab", "Index")
+    if (!identical(input$ext_method, "local_model")) bslib::nav_select("ext_tab", "Index")
   }, ignoreNULL = TRUE)
 
   # "Area": copy a detected table's position into the Box tab so bbox/lattice/
@@ -1473,6 +1558,9 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     shiny::updateNumericInput(session, "ext_bottom", value = ceiling(bb[["bottom"]]))
     shiny::updateNumericInput(session, "ext_right",  value = ceiling(bb[["right"]]))
     shiny::updateNumericInput(session, "ext_page_box", value = items[[i]]$page)
+    if (identical(input$ext_method, "local_model")) {
+      shiny::updateSelectInput(session, "ext_method", selected = "bbox")
+    }
     bslib::nav_select("ext_tab", "Box")
   }, ignoreNULL = TRUE)
 
@@ -1627,6 +1715,10 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
 
   # ── Tables panel ──────────────────────────────────────────────────────────
   output$tables_panel <- shiny::renderUI({
+    tables_panel_bump()
+    selected <- pending_table %||% shiny::isolate(input$tables_navset)
+    pending_table <<- NULL
+    if (!isTRUE(selected %in% names(rv$tables))) selected <- NULL
     if (length(rv$tables) == 0) {
       return(bslib::card(bslib::card_body(
         shiny::div(class = "text-center text-muted py-5",
@@ -1681,7 +1773,8 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
         )
       )
     })
-    do.call(bslib::navset_card_underline, c(tabs, list(id = "tables_navset")))
+    do.call(bslib::navset_card_underline,
+            c(tabs, list(id = "tables_navset", selected = selected)))
   })
 
   # Render each table DT and wire up transform buttons dynamically.
@@ -1728,7 +1821,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
 
         shiny::observeEvent(input[[paste0("apply_rename_", l)]], {
           stk <- rv$undo_stacks[[l]] %||% list()
-          rv$undo_stacks[[l]] <- tail(c(stk, list(rv$tables[[l]])), 5)
+          rv$undo_stacks[[l]] <- tail(c(stk, list(.undo_snapshot(rv$tables[[l]], rv$steps, l))), 5L)
           df <- rv$tables[[l]]; cols <- names(df)
           mapping <- setNames(
             vapply(seq_along(cols), function(i) {
@@ -1774,7 +1867,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
 
         shiny::observeEvent(input[[paste0("apply_cast_", l)]], {
           stk <- rv$undo_stacks[[l]] %||% list()
-          rv$undo_stacks[[l]] <- tail(c(stk, list(rv$tables[[l]])), 5)
+          rv$undo_stacks[[l]] <- tail(c(stk, list(.undo_snapshot(rv$tables[[l]], rv$steps, l))), 5L)
           df <- rv$tables[[l]]; cols <- names(df)
           types <- setNames(
             vapply(seq_along(cols), function(i)
@@ -1843,7 +1936,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
 
         shiny::observeEvent(input[[paste0("apply_filter_", l)]], {
           stk <- rv$undo_stacks[[l]] %||% list()
-          rv$undo_stacks[[l]] <- tail(c(stk, list(rv$tables[[l]])), 5)
+          rv$undo_stacks[[l]] <- tail(c(stk, list(.undo_snapshot(rv$tables[[l]], rv$steps, l))), 5L)
           col  <- input[[paste0("fcol_", l)]]; req(col)
           op   <- input[[paste0("fop_",  l)]] %||% "=="
           val  <- input[[paste0("fval_", l)]] %||% ""
@@ -1940,7 +2033,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
                                     type = "warning"); return()
           }
           stk <- rv$undo_stacks[[l]] %||% list()
-          rv$undo_stacks[[l]] <- tail(c(stk, list(rv$tables[[l]])), 5L)
+          rv$undo_stacks[[l]] <- tail(c(stk, list(.undo_snapshot(rv$tables[[l]], rv$steps, l))), 5L)
           result <- tryCatch({
             .split_column_df(rv$tables[[l]], col, into, sep)
           }, error = function(e) {
@@ -1964,7 +2057,9 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
             shiny::showNotification("Nothing to undo for this table.", type = "warning")
             return()
           }
-          rv$tables[[l]]       <- stk[[length(stk)]]
+          snap <- stk[[length(stk)]]
+          rv$tables[[l]]       <- snap$df
+          rv$steps             <- .undo_steps(rv$steps, l, snap$n_steps)
           rv$undo_stacks[[l]]  <- stk[-length(stk)]
           shiny::showNotification(paste0("Undo applied to '", l, "'"), type = "message")
         }, ignoreInit = TRUE)
@@ -1978,8 +2073,8 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
             sep = "\n"
           )
           shinyjs::runjs(sprintf(
-            "var t='%s'; navigator.clipboard.writeText(t).catch(function(){});",
-            gsub("'", "\\'", gsub("\\", "\\\\", csv))
+            "navigator.clipboard.writeText(%s).catch(function(){});",
+            jsonlite::toJSON(csv, auto_unbox = TRUE)
           ))
           shiny::showNotification(paste0("Table '", l, "' copied to clipboard."), type = "message")
         }, ignoreInit = TRUE)
@@ -2862,41 +2957,39 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
 
   .sf_roots_rb <- .make_sf_roots()
 
-  shinyFiles::shinyFileChoose(input, "replay_macro_file",
-    roots = .sf_roots_rb, filetypes = list(YAML = c("yml", "yaml")), session = session)
+  shinyFiles::shinyFileChoose(input, "run_macro_file",
+    roots = .sf_roots_rb, filetypes = c("yml", "yaml"), session = session)
   .img_types <- c("png", "PNG", "jpg", "JPG", "jpeg", "JPEG",
                    "tif", "TIF", "tiff", "TIFF", "bmp", "BMP",
                    "gif", "GIF", "webp", "WEBP")
   shinyFiles::shinyFileChoose(input, "replay_pdf_file",
     roots = .sf_roots_rb,
-    filetypes = list(PDF = "pdf", Image = .img_types),
+    filetypes = c("pdf", .img_types),
     session = session)
-  shinyFiles::shinyFileChoose(input, "batch_macro_file",
-    roots = .sf_roots_rb, filetypes = list(YAML = c("yml", "yaml")), session = session)
   shinyFiles::shinyFileChoose(input, "batch_pdf_files",
     roots = .sf_roots_rb,
-    filetypes = list(PDF = "pdf", Image = .img_types),
+    filetypes = c("pdf", .img_types),
     session = session)
 
-  rv_replay <- shiny::reactiveValues(macro_path=NULL, pdf_path=NULL, log="No replay run yet.")
-  rv_batch  <- shiny::reactiveValues(macro_path=NULL, pdf_paths=NULL, results=NULL)
+  run_macro <- shiny::reactiveVal(NULL)   # shared by replay, batch and compare
+  rv_replay <- shiny::reactiveValues(pdf_path=NULL, log="No replay run yet.")
+  rv_batch  <- shiny::reactiveValues(pdf_paths=NULL, results=NULL)
 
-  shiny::observeEvent(input$replay_macro_file, {
-    req(!is.integer(input$replay_macro_file))
-    i <- shinyFiles::parseFilePaths(.sf_roots_rb, input$replay_macro_file)
-    req(nrow(i) > 0); rv_replay$macro_path <- normalizePath(as.character(i$datapath[[1]]))
+  shiny::observeEvent(input$run_macro_file, {
+    req(!is.integer(input$run_macro_file))
+    i <- shinyFiles::parseFilePaths(.sf_roots_rb, input$run_macro_file)
+    req(nrow(i) > 0)
+    run_macro(normalizePath(as.character(i$datapath[[1]])))
+    # Results on screen belong to the previous macro
+    rv_replay$log    <- "No replay run yet."
+    rv_batch$results <- NULL
+    rv_diff$results  <- NULL
     .close_sf_modal()
   })
   shiny::observeEvent(input$replay_pdf_file, {
     req(!is.integer(input$replay_pdf_file))
     i <- shinyFiles::parseFilePaths(.sf_roots_rb, input$replay_pdf_file)
     req(nrow(i) > 0); rv_replay$pdf_path <- normalizePath(as.character(i$datapath[[1]]))
-    .close_sf_modal()
-  })
-  shiny::observeEvent(input$batch_macro_file, {
-    req(!is.integer(input$batch_macro_file))
-    i <- shinyFiles::parseFilePaths(.sf_roots_rb, input$batch_macro_file)
-    req(nrow(i) > 0); rv_batch$macro_path <- normalizePath(as.character(i$datapath[[1]]))
     .close_sf_modal()
   })
   shiny::observeEvent(input$batch_pdf_files, {
@@ -2906,17 +2999,14 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     .close_sf_modal()
   })
 
-  output$replay_macro_status <- shiny::renderUI({
-    req(rv_replay$macro_path)
-    shiny::tags$small(class="text-success", shiny::icon("check"), " ", basename(rv_replay$macro_path))
+  output$run_macro_status <- shiny::renderUI({
+    if (is.null(run_macro()))
+      return(shiny::tags$small(class="text-muted", "No macro chosen yet."))
+    shiny::tags$small(class="text-success", shiny::icon("check"), " ", basename(run_macro()))
   })
   output$replay_pdf_status <- shiny::renderUI({
     req(rv_replay$pdf_path)
     shiny::tags$small(class="text-success", shiny::icon("check"), " ", basename(rv_replay$pdf_path))
-  })
-  output$batch_macro_status <- shiny::renderUI({
-    req(rv_batch$macro_path)
-    shiny::tags$small(class="text-success", shiny::icon("check"), " ", basename(rv_batch$macro_path))
   })
   output$batch_pdf_status <- shiny::renderUI({
     req(rv_batch$pdf_paths)
@@ -2924,13 +3014,15 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
   })
 
   shiny::observeEvent(input$do_replay, {
-    req(rv_replay$macro_path, rv_replay$pdf_path)
-    lines <- c(paste0("Macro: ", basename(rv_replay$macro_path)),
+    req(run_macro(), rv_replay$pdf_path)
+    ok    <- FALSE
+    lines <- c(paste0("Macro: ", basename(run_macro())),
                paste0("File:  ", basename(rv_replay$pdf_path)), "")
     result <- tryCatch({
-      steps  <- load_macro(rv_replay$macro_path)
+      steps  <- load_macro(run_macro())
       tables <- mx_replay(rv_replay$pdf_path, steps)
       for (nm in names(tables)) rv$tables[[nm]] <- tables[[nm]]
+      ok <- TRUE
       c(lines,
         paste0("\u2714 ", length(tables), " table(s) loaded into Tables tab."),
         paste(paste0("  ", names(tables), ": ",
@@ -2939,16 +3031,20 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     }, error = function(e) c(lines, paste0("\u2717 Error: ", e$message)))
     rv_replay$log <- paste(result, collapse="
 ")
-    bslib::nav_select("main_tabs", "Tables", session=session)
+    if (ok) {
+      bslib::nav_select("main_tabs", "Tables", session=session)
+    } else {
+      shiny::showNotification("Replay failed. See the replay log for details.", type = "error")
+    }
   })
   output$replay_log <- shiny::renderText(rv_replay$log)
 
   shiny::observeEvent(input$do_batch, {
-    req(rv_batch$macro_path, rv_batch$pdf_paths)
+    req(run_macro(), rv_batch$pdf_paths)
     files <- rv_batch$pdf_paths
     n     <- length(files)
     tryCatch({
-      steps   <- load_macro(rv_batch$macro_path)
+      steps   <- load_macro(run_macro())
       results <- vector("list", n)
       names(results) <- basename(files)
       shiny::withProgress(message = paste0("Batch: 0 / ", n, " files"), value = 0, {
@@ -3025,18 +3121,11 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
 
   # ── Diff replay server ────────────────────────────────────────────────────
   rv_diff <- shiny::reactiveValues(
-    macro_path = NULL,
     pdf1_path  = NULL,
     pdf2_path  = NULL,
     results    = NULL
   )
 
-  shiny::observeEvent(input$diff_macro_file, {
-    i <- shinyFiles::parseFilePaths(.sf_roots_rb, input$diff_macro_file)
-    req(nrow(i) > 0)
-    rv_diff$macro_path <- normalizePath(as.character(i$datapath))
-    .close_sf_modal()
-  })
   shiny::observeEvent(input$diff_pdf1, {
     i <- shinyFiles::parseFilePaths(.sf_roots_rb, input$diff_pdf1)
     req(nrow(i) > 0)
@@ -3051,9 +3140,9 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
   })
 
   shiny::observeEvent(input$do_diff, {
-    req(rv_diff$macro_path, rv_diff$pdf1_path, rv_diff$pdf2_path)
+    req(run_macro(), rv_diff$pdf1_path, rv_diff$pdf2_path)
     tryCatch({
-      res <- diff_replay(rv_diff$pdf1_path, rv_diff$pdf2_path, rv_diff$macro_path)
+      res <- diff_replay(rv_diff$pdf1_path, rv_diff$pdf2_path, run_macro())
       rv_diff$results <- res
     }, error = function(e) shiny::showNotification(paste("Diff failed:", e$message), type = "error"))
   })
@@ -3085,10 +3174,6 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     shiny::div(rows)
   })
 
-  output$diff_macro_status <- shiny::renderUI({
-    req(rv_diff$macro_path)
-    shiny::tags$small(class="text-success", shiny::icon("check"), " ", basename(rv_diff$macro_path))
-  })
   output$diff_pdf1_status <- shiny::renderUI({
     req(rv_diff$pdf1_path)
     shiny::tags$small(class="text-success", shiny::icon("check"), " ", basename(rv_diff$pdf1_path))
@@ -3099,15 +3184,13 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
   })
 
   # ── shinyFileChoose calls for diff pickers ────────────────────────────────
-  shinyFiles::shinyFileChoose(input, "diff_macro_file",
-    roots = .sf_roots_rb, filetypes = list(YAML = c("yml", "yaml")), session = session)
   shinyFiles::shinyFileChoose(input, "diff_pdf1",
     roots = .sf_roots_rb,
-    filetypes = list(PDF = "pdf", Image = c("png","jpg","jpeg","tif","tiff","bmp","gif","webp")),
+    filetypes = c("pdf","png","jpg","jpeg","tif","tiff","bmp","gif","webp"),
     session = session)
   shinyFiles::shinyFileChoose(input, "diff_pdf2",
     roots = .sf_roots_rb,
-    filetypes = list(PDF = "pdf", Image = c("png","jpg","jpeg","tif","tiff","bmp","gif","webp")),
+    filetypes = c("pdf","png","jpg","jpeg","tif","tiff","bmp","gif","webp"),
     session = session)
 
   # ── Step detail server ────────────────────────────────────────────────────
@@ -3264,6 +3347,24 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     fields[[field_name]] <- field_desc
   }
   list(fields = fields, list_fields = list_fields, enum_fields = enum_fields)
+}
+
+# Undo support: a snapshot remembers how many transform steps the table had,
+# so undoing also drops whatever step was recorded after it was taken.
+.transform_step_idx <- function(steps, label) {
+  types <- c("rename_columns", "cast_types", "filter_rows", "split_column")
+  which(vapply(steps, function(s)
+    isTRUE(s$step %in% types) && identical(s$table, label), logical(1)))
+}
+
+.undo_snapshot <- function(df, steps, label) {
+  list(df = df, n_steps = length(.transform_step_idx(steps, label)))
+}
+
+.undo_steps <- function(steps, label, n_steps) {
+  idx  <- .transform_step_idx(steps, label)
+  drop <- idx[seq_along(idx) > n_steps]
+  if (length(drop) > 0L) steps[-drop] else steps
 }
 
 .replace_or_append_extraction <- function(steps, label, new_step) {

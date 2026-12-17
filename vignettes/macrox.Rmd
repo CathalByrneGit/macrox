@@ -84,9 +84,8 @@ The app provides a full extraction workflow without writing any R code.  Select 
 | **Tables** | One tab per extracted table. Rename, cast types, filter rows, split columns, undo, validate rules, column stats. |
 | **Items** | Extract single metadata fields (invoice numbers, dates, totals) via LLM or GLiNER2. |
 | **Steps** | Recorded step badges. Click one to inspect its parameters, or remove it. |
-| **Replay** | Run a saved macro against a new PDF. Results load into Tables. |
-| **Batch** | Run one macro across multiple PDFs. Download as Excel or zip of CSVs. |
 | **Export** | Download CSV or Excel, or edit and download the YAML macro. |
+| **Run macro** | Run a saved macro against one PDF or several, or compare its output on two PDFs. |
 
 ---
 

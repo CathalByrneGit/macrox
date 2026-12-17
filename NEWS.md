@@ -26,6 +26,20 @@ model.
 
 ## Shiny app
 
+* Replay, Batch and Diff are combined into one **Run macro** tab (One PDF,
+  Many PDFs, Compare) with a single shared macro picker.
+* The Extract tab shows only the options that apply to the chosen method. With
+  `local_model` it extracts from the visible page and reuses tables that were
+  already detected instead of running the model again.
+* A successful extraction shows a **View in Tables** button, and a drawn
+  selection can be removed with an **x** button.
+* Fixed: file browsers opened twice from one click.
+* Fixed: the macro file picker listed no `.yml` files.
+* Fixed: the extraction spinners stayed on screen after finishing.
+* Fixed: Copy on the Tables tab raised an error and ended the session.
+* Fixed: Undo reverted a table but left the transform in the recorded macro.
+* Fixed: a failed replay jumped to the Tables tab, hiding the error.
+* Fixed: the sidebar's Extract Tables button did nothing.
 * Extract tab with `local_model`: tables are detected on each page you visit
   (cached per page) and shown as cards, with numbered dashed boxes drawn on the
   page image for born-digital pages. **Use** sends a table to the Index tab and

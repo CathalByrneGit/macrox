@@ -38,7 +38,7 @@ mx_app("pane")     # the RStudio Viewer pane
 
 If any of those packages is missing, `mx_app()` stops straight away and lists exactly which ones to install.
 
-```{r shot-start, echo = FALSE, eval = TRUE, fig.alt = "The macrox app on first launch: a sidebar with a Choose PDF button, and tabs for Extract, Tables, Items, Steps, Replay, Batch, Export and Help."}
+```{r shot-start, echo = FALSE, eval = TRUE, fig.alt = "The macrox app on first launch: a sidebar with a Choose PDF button, and tabs for Extract, Tables, Items, Steps, Export, Run macro and Help."}
 shot("app-start.png")
 ```
 
@@ -55,17 +55,18 @@ The sidebar on the left stays visible on every tab:
 
 Choose a PDF and open the **Extract** tab. The page you are looking at is on the left and the extraction controls are on the right.
 
-```{r shot-setup, echo = FALSE, eval = TRUE, fig.alt = "The Extract tab showing page 9 of the PDF on the left, and on the right a label of calf_county, the Box tab, and the Page and Header rows fields set to 9 and 4."}
+```{r shot-setup, echo = FALSE, eval = TRUE, fig.alt = "The Extract tab showing page 9 of the PDF on the left, and on the right a label of calf_county, the method set to bbox, and below it the Box tab with the Page and Header rows fields set to 9 and 4."}
 shot("app-extract-setup.png")
 ```
 
 1. Step through the PDF with the `<` and `>` buttons (or the left and right arrow keys) until you reach the page with your table.
 2. Give the table a **label**. This is the name it will have in the Tables tab, in exports and in the macro.
-3. Set the **page** and the number of **header rows**. Tables with a two-level header need `2` or more, and macrox joins the header cells into single column names.
-4. Optionally, **draw a box** around the table on the page image and click **Use selection**. This fills in the Top, Left, Bottom and Right fields. Without a box, the whole page is scanned.
-5. Pick a **method** and click **Extract**.
+3. Pick a **method**. This decides which options appear underneath.
+4. Set the **page** and the number of **header rows**. Tables with a two-level header need `2` or more, and macrox joins the header cells into single column names.
+5. Optionally, **draw a box** around the table on the page image and click **Use selection**. This fills in the Top, Left, Bottom and Right fields. Without a box, the whole page is scanned. The **×** next to it removes the selection, and switching the method to `llm` or `local_model` removes it too (to crop for `llm`, draw the box after you have switched).
+6. Click **Extract**. A preview of the table appears, along with a **View in Tables** button that opens it in the Tables tab.
 
-The four tabs above the form are different ways of telling macrox *where* the table is:
+For every method except `local_model`, the four tabs under the method are different ways of telling macrox *where* the table is:
 
 | Tab | Use it when |
 |---|---|
@@ -86,22 +87,22 @@ The **method** controls *how* the table is read:
 
 ### Let the model find the tables
 
-With the `local_model` method selected, macrox can find tables for you instead of asking you to draw a box. The model it uses has its own licence, which limits use by larger organisations and in competing services; see `?setup_local_model` before relying on it.
+With the `local_model` method selected, the Box, Index and Fuzzy options disappear and macrox finds the tables on the page for you. The model it uses has its own licence, which limits use by larger organisations and in competing services; see `?setup_local_model` before relying on it.
 
-```{r shot-local-model, echo = FALSE, eval = TRUE, fig.alt = "The Extract tab on page 9 with local_model selected. A dashed amber box numbered 1 outlines the calf births table on the page. Beside it, a card reads Table 1, 27 by 9, with Area and Use buttons, and below it a progress bar and page chips p.9, p.10, p.12 show a scan of the whole document."}
+```{r shot-local-model, echo = FALSE, eval = TRUE, fig.alt = "The Extract tab on page 9 with local_model selected. A dashed amber box numbered 1 outlines the calf births table on the page. Beside it, a card reads Table 1, 27 by 9, with a Table index field below, and a progress bar and page chips p.9, p.10, p.12 and others show a scan of the whole document in progress."}
 shot("app-local-model.png")
 ```
 
 - **Detect on page change.** With *Detect tables when I change page* ticked (the default), macrox runs the model on each page you visit and lists what it found as cards. Each result is remembered, so returning to a page is instant.
 - **Boxes on the page.** Every detected table is outlined and numbered on the page image, matching its card. The position comes from the PDF's text layer, so scanned pages still get cards but no box.
-- **Use** copies the page and table number into the Index tab. **Area** copies the table's position into the Box tab, so `bbox`, `lattice` or `stream` can re-extract exactly that region.
+- **Extract** takes the table from the page you are looking at. If the page has more than one, set **Table index** to the number drawn on the one you want. Tables that were already detected are reused, so the model does not run twice.
 - **Scan whole document** checks every page in the background, three at a time, and keeps the app usable while it runs. A 64-page report takes about 25 seconds on four cores. Pages with tables appear as chips (`p.9`, `p.12`, ...); click one to jump there. Use **Cancel** to stop early.
 
-The Preview under the **Extract** button scrolls instead of paging, with the column names kept in view, and the method, label and other fields stay as you set them after an extraction.
+The Preview under the buttons scrolls instead of paging, with the column names kept in view, and the method, label and other fields stay as you set them after an extraction.
 
-For this page, `bbox` with four header rows works well. A notification confirms what was read, and a preview appears under the **Extract** button.
+For this page, `bbox` with four header rows works well. After you click **Extract**, a preview of the result appears, with **View in Tables** above it.
 
-```{r shot-extracted, echo = FALSE, eval = TRUE, fig.alt = "After extraction, a notification says Extracted calf_county: 28 by 8, and the PDF page shows the Calf Births by County, Gender and Sire Type table."}
+```{r shot-extracted, echo = FALSE, eval = TRUE, fig.alt = "The extraction controls after a successful extraction: below the Extract button is a View in Tables button, and below that a preview of the extracted table by county."}
 shot("app-extracted.png")
 ```
 
@@ -128,17 +129,19 @@ shot("app-tables.png")
 
 ### Split merged cells
 
-This table shows a common problem with PDFs. The second *Calf.Births* column holds `10,443 21,997 3,753` in a single cell, because the PDF's three sub-columns (male, female, total) ran together. **Split col** fixes this.
+This table shows a common problem with PDFs. The second *Calf.Births* column holds `10,443 21,997 3,753` in a single cell, because three neighbouring columns in the PDF ran together: the beef bull females, the beef bull total and the dairy bull males. **Split col** fixes this.
 
-```{r shot-split-dialog, echo = FALSE, eval = TRUE, out.width = "76%", fig.align = "center", fig.alt = "The Split column dialog: the column to split is Calf.Births, the separator is the regular expression backslash s plus, the new column names are male, female, total, and a preview shows 10,443 21,997 3,753 becoming male 10,443, female 21,997, total 3,753."}
+```{r shot-split-dialog, echo = FALSE, eval = TRUE, out.width = "76%", fig.align = "center", fig.alt = "The Split column dialog: the column to split is Calf.Births, the separator is the regular expression backslash s plus, the new column names are beef_female, beef_total, dairy_male, and a preview shows 10,443 21,997 3,753 becoming beef_female 10,443, beef_total 21,997, dairy_male 3,753."}
 shot("app-split-dialog.png")
 ```
 
 Pick the column, give a separator (a regular expression, `\s+` meaning "any whitespace" by default) and the names of the new columns. The dialog previews the first three values before you commit. Click **Apply** and the single column is replaced by three.
 
-```{r shot-split-result, echo = FALSE, eval = TRUE, fig.alt = "The calf_county table is now 28 by 10, with separate male, female and total columns in place of the merged one."}
+```{r shot-split-result, echo = FALSE, eval = TRUE, fig.alt = "The calf_county table is now 28 by 10, with separate beef_female, beef_total and dairy_male columns in place of the merged one."}
 shot("app-split-result.png")
 ```
+
+Check the result against the PDF, especially rows that look different from the rest. Here Dublin's numbers are short enough that `bbox` grouped them differently, so that row is out of line with the others and needs fixing (or try `local_model`, which predicts the cell grid).
 
 The same step in a script is `split_column()`:
 
@@ -147,7 +150,7 @@ sess <- mx_session("AIM_Stats_Report_060525.pdf")
 sess |> select_table("calf_county", page = 9, method = "bbox", header_rows = 4)
 sess |> split_column("calf_county",
                      col  = "Calf.Births.by.County..Gender.born.to.Beef.Bull.County.Female.Total.Male",
-                     into = c("male", "female", "total"))
+                     into = c("beef_female", "beef_total", "dairy_male"))
 ```
 
 ---
@@ -194,11 +197,16 @@ steps:
 
 ## Reuse the macro
 
-Next year's report will have the same layout and a different PDF. There are three ways to run the macro against it.
+Next year's report will have the same layout and a different PDF. Choose your macro at the top of the **Run macro** tab, then pick one of three ways to run it.
 
-- **Replay** runs one macro against one PDF. The tables appear in the Tables tab, ready to clean further or export.
-- **Batch** runs one macro across several PDFs and lets you download all the results as an Excel workbook or a zip of CSVs.
-- **Replay** also has a **Diff** panel, which runs the macro on two PDFs and compares them: row counts, added or removed tables, and cell-level changes.
+```{r shot-run-macro, echo = FALSE, eval = TRUE, fig.alt = "The Run macro tab. At the top the macro calf_births.yml is selected. Below are three sub-tabs, One PDF, Many PDFs and Compare, with One PDF open showing a Choose PDF button, a Run Replay button and a replay log."}
+shot("app-run-macro.png")
+```
+
+
+- **One PDF** runs the macro against one PDF. The tables appear in the Tables tab, ready to clean further or export. If the replay fails you stay here, and the log says which step failed.
+- **Many PDFs** runs the macro across several PDFs and lets you download all the results as an Excel workbook or a zip of CSVs.
+- **Compare** runs the macro on two PDFs and compares them: row counts, added or removed tables, and cell-level changes.
 
 Outside the app, the same macro replays from R:
 
