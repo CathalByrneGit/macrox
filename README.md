@@ -19,10 +19,11 @@ remotes::install_github("cathalbyrnegit/macrox")
 install.packages(c("magick", "ellmer", "validate", "shinyAce", "shinyFiles"))
 ```
 
-**Optional Python backends** (LiteParse for ML table structure, GLiNER2 for local NLP):
+**Optional Python backends** (Pleias-OCR or LiteParse for ML table structure, GLiNER2 for local NLP):
 
 ```r
-setup_local_model()  # LiteParse + OCRia-nano, ~60 MB, one-time setup
+setup_local_model("pleias")    # Pleias-OCR, ~115 MB, MIT licensed, one-time setup
+setup_local_model("liteparse") # LiteParse + OCRia-nano, ~60 MB, one-time setup
 setup_gliner()    # ~500 MB model, one-time setup
 ```
 
@@ -67,11 +68,11 @@ mx_replay("report_2025.pdf", macro = "my_report")
 |---|---|
 | `bbox` | Messy PDFs, charts on same page, no Java needed |
 | `lattice` / `stream` | Clean PDFs with grid lines or aligned columns (needs Java) |
-| `local_model` | Spanning headers and tightly spaced columns; small CPU-only ML model (about 60 MB, about 1.5 s/page). The app can detect and outline tables on each page and scan a whole document in the background |
+| `local_model` | Spanning headers and tightly spaced columns; small CPU-only ML models with two backends, `pleias` (Pleias-OCR, reads a picture of the page, so it also handles scans) and `liteparse` (LiteParse + OCRia-nano); about 1.5 s/page. The app can detect and outline tables on each page and scan a whole document in the background |
 | `llm` | Multi-level headers, irregular layouts, any provider via ellmer |
 
 
-**`local_model` licence.** It runs LiteParse (Apache-2.0) with LlamaIndex's OCRia-nano model, which is not under macrox's MIT licence. The model's licence (a modified Open RAIL-M) does not allow use by anyone whose employer or affiliated entity had more than US$2 million in revenue last year or has raised more than US$2 million, unless the use is personal or for research, and it does not allow use in a competing document-parsing service at any size. macrox does not bundle the model; `setup_local_model()` downloads it and shows the terms. Read the licence (`?setup_local_model`) and contact [LlamaIndex](https://www.llamaindex.ai/contact) about commercial use. This is a summary, not legal advice.
+**Licences differ by backend.** Pleias-OCR is MIT licensed. LiteParse's OCRia-nano model is not, and it restricts use by larger organisations and in competing services. Each backend shows its terms when you set it up (`setup_local_model()`); see `?setup_local_model`.
 
 ---
 

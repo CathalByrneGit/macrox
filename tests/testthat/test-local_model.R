@@ -62,7 +62,7 @@ test_that("select_table_local_model() extracts a table end to end", {
 test_that("detect_tables_quietly(method = 'local_model') filters by min_rows per page", {
   fake <- list(data.frame(a = 1:3), data.frame(a = integer(0)))
   testthat::local_mocked_bindings(
-    .lm_page_tables = function(path, page, ocr = "auto", bbox = FALSE) if (page == 2) fake else list(),
+    .lm_page_tables = function(path, page, ocr = "auto", bbox = FALSE, backend = NULL) if (page == 2) fake else list(),
     .package = "macrox"
   )
   testthat::local_mocked_bindings(
@@ -75,7 +75,7 @@ test_that("detect_tables_quietly(method = 'local_model') filters by min_rows per
 
 test_that("select_table_local_model() records a replayable step", {
   testthat::local_mocked_bindings(
-    .lm_page_tables = function(path, page, ocr = "auto") list(data.frame(a = c("1", "2"))),
+    .lm_page_tables = function(path, page, ocr = "auto", bbox = FALSE, backend = NULL) list(data.frame(a = c("1", "2"))),
     .package = "macrox"
   )
   sess <- make_sess()
@@ -216,4 +216,202 @@ test_that("select_table_local_model() shows the reminder on first use", {
   expect_message(
     try(select_table_local_model(sess, "t", 1), silent = TRUE),
     "OCRia-nano")
+})
+
+# ---- backends (liteparse / pleias) ------------------------------------------
+
+test_that(".lm_resolve_backend() honours the argument, the option, then what is installed", {
+  testthat::local_mocked_bindings(.lm_find_lit = function() NULL, .lm_find_pleias = function() NULL, .package = "macrox")
+  withr::local_options(macrox.local_model_backend = NULL)
+  expect_equal(macrox:::.lm_resolve_backend(), "liteparse")          # nothing installed
+  expect_equal(macrox:::.lm_resolve_backend("pleias"), "pleias")     # explicit wins
+  withr::local_options(macrox.local_model_backend = "pleias")
+  expect_equal(macrox:::.lm_resolve_backend(), "pleias")             # option
+  expect_error(macrox:::.lm_resolve_backend("tesseract"), "should be one of")
+})
+
+test_that(".lm_resolve_backend() uses pleias when it is the only one installed", {
+  withr::local_options(macrox.local_model_backend = NULL)
+  testthat::local_mocked_bindings(.lm_find_lit = function() NULL,
+    .lm_find_pleias = function() list(python = "p", model_dir = "d"), .package = "macrox")
+  expect_equal(macrox:::.lm_resolve_backend(), "pleias")
+  testthat::local_mocked_bindings(.lm_find_lit = function() "lit", .package = "macrox")
+  expect_equal(macrox:::.lm_resolve_backend(), "liteparse")          # liteparse first when both
+})
+
+test_that("the licence notice differs by backend and pleias shows no reminder", {
+  pl <- paste(testthat::capture_messages(macrox:::.lm_licence_notice("pleias")), collapse = " ")
+  expect_match(pl, "MIT licensed")
+  expect_no_match(pl, "Competing Service")
+  lp <- paste(testthat::capture_messages(macrox:::.lm_licence_notice("liteparse")), collapse = " ")
+  expect_match(lp, "Competing Service")
+  cache <- macrox:::.lm_cache; cache$licence_shown <- NULL
+  expect_no_message(macrox:::.lm_licence_once("pleias"))
+})
+
+test_that("setup_local_model() rejects an unknown backend", {
+  expect_error(setup_local_model("tesseract"), "should be one of")
+})
+
+make_fake_pleias <- function(body_extra = "") {
+  dir <- tempfile("pleias"); dir.create(file.path(dir, "onnx"), recursive = TRUE)
+  dir.create(file.path(dir, "pleias_ocr"))
+  writeLines("{}", file.path(dir, "onnx", "manifest.json"))
+  py <- tempfile(fileext = ".sh")
+  writeLines(c("#!/bin/sh",
+    'while [ $# -gt 0 ]; do if [ "$1" = "--out" ]; then out="$2"; fi; shift; done',
+    'printf "<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>" > "$out"',
+    'printf "100\\t200\\t500\\t600\\n" > "$out.bbox.tsv"', body_extra), py)
+  Sys.chmod(py, "0755")
+  list(python = py, dir = dir)
+}
+
+make_a4_pdf <- function() {
+  f <- tempfile(fileext = ".pdf")
+  grDevices::pdf(f, width = 8.27, height = 11.69); graphics::plot.new(); grDevices::dev.off()
+  f
+}
+
+test_that(".lm_find_pleias() needs both the interpreter and the model folder", {
+  fake <- make_fake_pleias()
+  withr::local_options(macrox.pleias_python = NULL, macrox.pleias_model_dir = NULL)
+  withr::local_envvar(MACROX_PLEIAS_PYTHON = NA, MACROX_PLEIAS_DIR = NA)
+  testthat::local_mocked_bindings(.lm_data_dir = function() tempfile("empty"), .package = "macrox")
+  expect_null(macrox:::.lm_find_pleias())
+  withr::local_options(macrox.pleias_python = fake$python)
+  expect_null(macrox:::.lm_find_pleias())                 # no model folder yet
+  withr::local_options(macrox.pleias_model_dir = fake$dir)
+  found <- macrox:::.lm_find_pleias()
+  expect_equal(found$python, fake$python)
+  expect_equal(found$model_dir, fake$dir)
+})
+
+test_that("the pleias backend returns parsed tables, using the model's box without a text layer", {
+  skip_on_os("windows")
+  skip_if_not_installed("pdftools")
+  fake <- make_fake_pleias(); pdf <- make_a4_pdf()
+  withr::local_options(macrox.pleias_python = fake$python, macrox.pleias_model_dir = fake$dir)
+  testthat::local_mocked_bindings(.lm_render_page = function(path, page, dpi = 200L) tempfile(fileext = ".png"), .package = "macrox")
+  tb <- macrox:::.lm_page_tables(pdf, 1L, bbox = TRUE, backend = "pleias")
+  expect_length(tb, 1L)
+  expect_equal(dim(tb[[1]]), c(1L, 2L))
+  bb <- attr(tb[[1]], "mx_bbox")
+  size <- pdftools::pdf_pagesize(pdf)[1, ]
+  expect_equal(unname(bb[["left"]]),   100 / 1000 * size$width  - 2, tolerance = 1e-6)
+  expect_equal(unname(bb[["top"]]),    200 / 1000 * size$height - 2, tolerance = 1e-6)
+  expect_equal(unname(bb[["right"]]),  500 / 1000 * size$width  + 2, tolerance = 1e-6)
+  expect_equal(unname(bb[["bottom"]]), 600 / 1000 * size$height + 2, tolerance = 1e-6)
+})
+
+test_that("a missing pleias install points at setup_local_model('pleias')", {
+  testthat::local_mocked_bindings(.lm_find_pleias = function() NULL, .package = "macrox")
+  expect_error(macrox:::.lm_page_tables("x.pdf", 1L, backend = "pleias"), "setup_local_model")
+})
+
+test_that(".lm_pleias_boxes() skips malformed lines and handles a missing file", {
+  skip_if_not_installed("pdftools")
+  pdf <- make_a4_pdf()
+  expect_equal(macrox:::.lm_pleias_boxes(tempfile(), pdf, 1L), list())
+  f <- tempfile(); writeLines(c("0\t0\t1000\t1000", "bad line"), f)
+  boxes <- macrox:::.lm_pleias_boxes(f, pdf, 1L)
+  expect_length(boxes, 2L)
+  expect_null(boxes[[2]])
+})
+
+test_that("a background pleias job returns the same tables and cleans up", {
+  skip_on_os("windows")
+  skip_if_not_installed("pdftools")
+  fake <- make_fake_pleias(); pdf <- make_a4_pdf()
+  withr::local_options(macrox.pleias_python = fake$python, macrox.pleias_model_dir = fake$dir)
+  img <- tempfile(fileext = ".png"); writeLines("x", img)
+  testthat::local_mocked_bindings(.lm_render_page = function(path, page, dpi = 200L) img, .package = "macrox")
+  job <- macrox:::.lm_start_job(pdf, 1L, backend = "pleias")
+  expect_equal(job$backend, "pleias")
+  wait_for_job(job)
+  res <- macrox:::.lm_job_result(job, bbox = TRUE)
+  expect_equal(dim(res[[1]]), c(1L, 2L))
+  expect_false(file.exists(job$rc)); expect_false(file.exists(img))
+})
+
+test_that("a failing pleias job names Pleias-OCR in the error", {
+  skip_on_os("windows")
+  skip_if_not_installed("pdftools")
+  fake <- make_fake_pleias("exit 4"); pdf <- make_a4_pdf()
+  withr::local_options(macrox.pleias_python = fake$python, macrox.pleias_model_dir = fake$dir)
+  testthat::local_mocked_bindings(.lm_render_page = function(path, page, dpi = 200L) tempfile(), .package = "macrox")
+  job <- macrox:::.lm_start_job(pdf, 1L, backend = "pleias")
+  wait_for_job(job)
+  expect_error(macrox:::.lm_job_result(job), "Pleias-OCR failed")
+})
+
+test_that("the backend is recorded in the step and used on replay and in detect", {
+  seen <- character(0)
+  testthat::local_mocked_bindings(
+    .lm_page_tables = function(path, page, ocr = "auto", bbox = FALSE, backend = NULL) {
+      seen <<- c(seen, backend %||% "NULL"); list(data.frame(a = "1"))
+    }, .package = "macrox")
+  sess <- make_sess()
+  suppressMessages(select_table_local_model(sess, "t", 2, backend = "pleias"))
+  expect_equal(sess$steps[[length(sess$steps)]]$backend, "pleias")
+  suppressMessages(macrox:::.dispatch_step(sess, list(step = "select_table_local_model", label = "u",
+                                                     page = 2L, backend = "pleias")))
+  testthat::local_mocked_bindings(pdf_info = function(...) list(pages = 2L), .package = "pdftools")
+  detect_tables_quietly("x.pdf", pages = 1L, method = "local_model", backend = "pleias")
+  expect_equal(seen, c("pleias", "pleias", "pleias"))
+})
+
+# ---- checking Pleias numbers against the text layer --------------------------
+
+words_df <- function(txt) {
+  n <- length(txt)
+  data.frame(x = rep(1, n), y = seq_len(n), width = rep(10, n), height = rep(10, n),
+             text = as.character(txt), stringsAsFactors = FALSE)
+}
+
+test_that(".lm_check_numbers() removes an OCR-added minus sign the PDF text does not have", {
+  testthat::local_mocked_bindings(
+    .lm_words = function(path) list(words_df(c("Mayo", "3.2%", "75,887", "-5"))), .package = "macrox")
+  df  <- data.frame(county = c("Mayo", "Cork"), share = c("-3.2%", "-5"), n = c("75,887", "9,999"),
+                    stringsAsFactors = FALSE)
+  out <- macrox:::.lm_check_numbers(df, "x.pdf", 1L)
+  expect_equal(out$share, c("3.2%", "-5"))        # -5 really is in the PDF, so it stays
+  expect_equal(out$n, c("75,887", "9,999"))
+  chk <- attr(out, "mx_checks")
+  expect_equal(chk$fixed, 1L)
+  expect_equal(chk$unmatched, 1L)                  # 9,999 is not in the text
+})
+
+test_that(".lm_check_numbers() leaves tables alone when there is no text layer", {
+  testthat::local_mocked_bindings(.lm_words = function(path) list(words_df(character(0))), .package = "macrox")
+  df <- data.frame(a = c("-3.2%", "5"), stringsAsFactors = FALSE)
+  out <- macrox:::.lm_check_numbers(df, "x.pdf", 1L)
+  expect_equal(out$a, c("-3.2%", "5"))
+  expect_null(attr(out, "mx_checks"))
+  testthat::local_mocked_bindings(.lm_words = function(path) NULL, .package = "macrox")
+  expect_equal(macrox:::.lm_check_numbers(df, "x.pdf", 1L)$a, c("-3.2%", "5"))
+})
+
+test_that("the report says what was corrected and what could not be matched", {
+  df <- data.frame(a = "1"); attr(df, "mx_checks") <- list(fixed = 2L, unmatched = 3L)
+  msg <- paste(testthat::capture_messages(macrox:::.lm_report_checks(df)), collapse = " ")
+  expect_match(msg, "Corrected 2 cells")
+  expect_match(msg, "3 numbers")
+  expect_no_message(macrox:::.lm_report_checks(data.frame(a = "1")))
+})
+
+test_that("pleias tables are checked, and select_table_local_model() drops the check attribute", {
+  skip_on_os("windows"); skip_if_not_installed("pdftools")
+  fake <- make_fake_pleias(); pdf <- make_a4_pdf()
+  # make the fake model return a minus-signed number that the (mocked) text layer lacks
+  writeLines(c("#!/bin/sh",
+    'while [ $# -gt 0 ]; do if [ "$1" = "--out" ]; then out="$2"; fi; shift; done',
+    'printf "<table><tr><th>A</th><th>B</th></tr><tr><td>x</td><td>-3.2%%</td></tr></table>" > "$out"'), fake$python)
+  withr::local_options(macrox.pleias_python = fake$python, macrox.pleias_model_dir = fake$dir)
+  testthat::local_mocked_bindings(
+    .lm_render_page = function(path, page, dpi = 200L) tempfile(fileext = ".png"),
+    .lm_words = function(path) list(words_df(c("x", "3.2%"))), .package = "macrox")
+  sess <- make_sess()
+  suppressMessages(select_table_local_model(sess, "t", 1, backend = "pleias"))
+  expect_equal(sess$tables$t$B, "3.2%")
+  expect_null(attr(sess$tables$t, "mx_checks"))
 })

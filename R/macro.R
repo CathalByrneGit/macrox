@@ -366,7 +366,8 @@ mx_replay_batch <- function(files, macro, macro_path = ".", params = list(),
       label       = step$label,
       page        = step$page,
       table_index = step$table_index %||% 1L,
-      ocr         = step$ocr %||% "auto"
+      ocr         = step$ocr %||% "auto",
+      backend     = step$backend
     ),
 
     split_column = split_column(

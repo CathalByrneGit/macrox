@@ -14,6 +14,25 @@
   `method = "local_model"`.
 * Macros record and replay `select_table_local_model` steps.
 
+## Pleias-OCR backend for local_model
+
+`local_model` now has two backends: `"liteparse"` (as before) and `"pleias"`,
+which runs Pleias-OCR (MIT licensed, ONNX, CPU, about 115 MB) on a picture of the
+page. It reads scans and photos, and returns table positions even without a text
+layer. `setup_local_model("pleias")` creates a private Python environment,
+installs `onnxruntime` and friends, and downloads the model from Hugging Face at
+a pinned revision. `select_table_local_model()`, `detect_tables()`,
+`detect_tables_quietly()` and `test_extraction()` take `backend`, the macro step
+records it, and the Shiny app has a Backend menu. With no `backend`, macrox uses
+`options(macrox.local_model_backend)`, otherwise whichever is installed
+(`liteparse` first when both are). Licences differ: each backend shows its own
+terms at setup. Because Pleias reads a picture it can misread numbers (it
+returned `-3.2%` for `3.2%`); when the PDF has a text layer, each number is
+checked against it, a spurious minus sign is corrected, and any other number
+not in the text is reported. On eight further pages of our test report Pleias
+found tables on all eight where LiteParse found them on four, with about 0.5%
+of cells wrong.
+
 ## Licence notice for local_model
 
 The OCRia-nano model that `local_model` downloads is not under macrox's MIT
