@@ -20,7 +20,7 @@ detect_tables(
 
 \item{method}{Extraction method: \code{"lattice"} (default), \code{"stream"},
 \code{"local_model"} (small CPU table-structure model, see
-\code{\link[=select_table_local_model]{select_table_local_model()}}; one LiteParse call per page).}
+\code{\link[=select_table_local_model]{select_table_local_model()}}; runs locally in R).}
 
 \item{min_rows}{Minimum number of data rows a table must have to be shown
 and stored. Default \code{1}. Set to \code{0} to see everything.}
@@ -29,8 +29,8 @@ and stored. Default \code{1}. Set to \code{0} to see everything.}
 column name before the table is flagged as a likely chart/figure and
 skipped. Default \code{40}. Set to \code{Inf} to disable. (Lattice/stream only.)}
 
-\item{backend}{For \code{method = "local_model"}: \code{"liteparse"} or \code{"pleias"}
-(see \code{\link[=setup_local_model]{setup_local_model()}}). \code{NULL} uses the installed one.}
+\item{backend}{For \code{method = "local_model"}: \code{"ocrformulas"}
+(see \code{\link[=setup_local_model]{setup_local_model()}}). \code{NULL} uses ocrformulas.}
 }
 \value{
 \code{sess} invisibly (not recorded).

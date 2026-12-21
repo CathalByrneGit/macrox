@@ -23,36 +23,9 @@ select_table_local_model(
 \item{table_index}{Which table to use when several are found on the page
 (default 1).}
 
-\item{ocr}{LiteParse only: \code{"auto"} (default) lets it OCR pages with no
-text layer; \code{"off"} never OCRs. Pleias-OCR always reads a picture of the
-page.}
-
-\item{backend}{\code{"liteparse"} or \code{"pleias"}. \code{NULL} (default) uses
-\code{options(macrox.local_model_backend)} if set, otherwise whichever is
-installed (\code{liteparse} first). The backend is recorded in the macro step,
-so a replay uses the same one.}
+\item{ocr}{"auto" uses English PaddleOCR when embedded text yields no
+tables. "off" reads embedded text only.}
+\item{backend}{NULL or "ocrformulas". Legacy backend names migrate with a warning.}
 }
-\value{
-\code{sess} invisibly (step is recorded).
-}
-\description{
-Parses one PDF page with LiteParse and its learned table-structure model,
-running on CPU. Unlike \code{bbox}, the model predicts the cell grid, so
-multi-level (spanning) headers and closely spaced numeric columns stay
-separate. Born-digital pages are read from the PDF text layer; scanned
-pages use OCR.
-}
-\details{
-Multi-level headers are flattened by joining levels with \code{"."}, e.g.
-\verb{Calves born to Beef Bull.Male}.
-
-Requires \code{\link[=setup_local_model]{setup_local_model()}} (or \code{lit} on your \code{PATH}).
-}
-\section{Model licence}{
-
-The OCRia-nano model this engine downloads has its own licence, which limits
-use by organisations above US$2 million in revenue or funding and in
-competing services (research and personal use excepted). See the
-"Model licence" section of \code{\link[=setup_local_model]{setup_local_model()}} before relying on it.
-}
-
+\value{The session invisibly, with a recorded step.}
+\description{Use \code{\link{setup_local_model}} once before offline extraction.}

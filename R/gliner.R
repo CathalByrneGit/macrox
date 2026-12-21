@@ -85,6 +85,8 @@ close_gliner <- function() {
   }
 
   if (is.null(.macrox_gliner_env$py)) {
+    if (!reticulate::py_available(initialize = FALSE) && reticulate::virtualenv_exists("r-macrox"))
+      reticulate::use_virtualenv("r-macrox", required = FALSE)
     py_file <- system.file("python", "gliner_helpers.py", package = "macrox")
     if (!nzchar(py_file)) {
       cli::cli_abort("GLiNER helper not found \u2014 try reinstalling macrox.")

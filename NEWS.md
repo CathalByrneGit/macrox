@@ -1,3 +1,11 @@
+# macrox 0.1.1
+
+* Local table extraction now uses ocrformulas exclusively. Install the R
+  dependencies and rerun setup_local_model() once. Legacy backend names
+  warn and migrate on replay. Review table indices and headers.
+* Document scans run one page at a time in R. Python is only initialised
+  when explicitly using the separate GLiNER field extractor.
+
 # macrox 0.1.0
 
 ## New

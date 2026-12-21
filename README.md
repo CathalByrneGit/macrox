@@ -19,13 +19,15 @@ remotes::install_github("cathalbyrnegit/macrox")
 install.packages(c("magick", "ellmer", "validate", "shinyAce", "shinyFiles"))
 ```
 
-**Optional Python backends** (Pleias-OCR or LiteParse for ML table structure, GLiNER2 for local NLP):
+**Local table extraction in R** uses ONNX Runtime directly. No Python or Go setup is needed.
 
 ```r
-setup_local_model("pleias")    # Pleias-OCR, ~115 MB, MIT licensed, one-time setup
-setup_local_model("liteparse") # LiteParse + OCRia-nano, ~60 MB, one-time setup
-setup_gliner()    # ~500 MB model, one-time setup
+install.packages("pdftools")
+remotes::install_github("CathalByrneGit/ocrformulas")
+macrox::setup_local_model()
 ```
+
+GLiNER2 field extraction is separate and still requires Python if explicitly selected.
 
 ---
 
@@ -68,11 +70,11 @@ mx_replay("report_2025.pdf", macro = "my_report")
 |---|---|
 | `bbox` | Messy PDFs, charts on same page, no Java needed |
 | `lattice` / `stream` | Clean PDFs with grid lines or aligned columns (needs Java) |
-| `local_model` | Spanning headers and tightly spaced columns; small CPU-only ML models with two backends, `pleias` (Pleias-OCR, reads a picture of the page, so it also handles scans) and `liteparse` (LiteParse + OCRia-nano); about 1.5 s/page. The app can detect and outline tables on each page and scan a whole document in the background |
+| `local_model` | Offline R extraction with Pleias table structure and English PaddleOCR fallback for scans |
 | `llm` | Multi-level headers, irregular layouts, any provider via ellmer |
 
 
-**Licences differ by backend.** Pleias-OCR is MIT licensed. LiteParse's OCRia-nano model is not, and it restricts use by larger organisations and in competing services. Each backend shows its terms when you set it up (`setup_local_model()`); see `?setup_local_model`.
+Older macros specifying `pleias` or `liteparse` use the R reader with a warning. Check table indices and headers before re-saving. No model files are downloaded during replay.
 
 ---
 

@@ -100,7 +100,7 @@ macrox_ui <- function(id, title = "PDF \u00b7 Table Extractor", height = "600px"
             shiny::numericInput(ns("local_model_page"),        "Page",        value = 1, min = 1),
             shiny::numericInput(ns("local_model_table_index"), "Table index", value = 1, min = 1),
             shiny::tags$small(class = "text-muted",
-              "Small CPU table model (LiteParse). Run ",
+              "Local table extraction in R (ocrformulas). Run ",
               shiny::tags$code("macrox::setup_local_model()"), " once to install it.")
           )
         ),
@@ -441,7 +441,7 @@ macrox_server <- function(id) {
           if (is.null(df) || nrow(df) == 0) stop("local_model returned no data.")
           new_step_docling <- list(
             step        = "select_table_local_model", label = label,
-            page        = page, table_index = tbl_idx, ocr = "auto")
+            page        = page, table_index = tbl_idx, ocr = "auto", backend = "ocrformulas")
           rv$tables[[label]] <- df
           rv$steps           <- .module_record(rv$steps, new_step_docling, session)
           rv$active_label    <- label

@@ -26,8 +26,8 @@ detect_tables_quietly(
 \item{max_header_chars}{Maximum first-column name length before skipping
 (default \code{40}). Ignored when \code{method = "local_model"}.}
 
-\item{backend}{For \code{method = "local_model"}: \code{"liteparse"} or \code{"pleias"}.
-\code{NULL} uses the installed one.}
+\item{backend}{For \code{method = "local_model"}: \code{"ocrformulas"}.
+\code{NULL} uses ocrformulas.}
 }
 \value{
 Named list: page number (character) → list of data frames.

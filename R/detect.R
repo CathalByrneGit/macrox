@@ -11,14 +11,14 @@
 #' @param pages Integer vector of pages to scan. Defaults to all pages.
 #' @param method Extraction method: `"lattice"` (default), `"stream"`,
 #'   `"local_model"` (small CPU table-structure model, see
-#'   [select_table_local_model()]; one LiteParse call per page).
+#'   [select_table_local_model()]; runs locally in R).
 #' @param min_rows Minimum number of data rows a table must have to be shown
 #'   and stored. Default `1`. Set to `0` to see everything.
 #' @param max_header_chars Maximum character length allowed for the first
 #'   column name before the table is flagged as a likely chart/figure and
 #'   skipped. Default `40`. Set to `Inf` to disable. (Lattice/stream only.)
-#' @param backend For `method = "local_model"`: `"liteparse"` or `"pleias"`
-#'   (see [setup_local_model()]). `NULL` uses the installed one.
+#' @param backend For `method = "local_model"`: `"ocrformulas"`
+#'   (see [setup_local_model()]). `NULL` uses ocrformulas.
 #' @return `sess` invisibly (not recorded).
 #' @export
 detect_tables <- function(sess, pages = NULL,
@@ -38,6 +38,7 @@ detect_tables <- function(sess, pages = NULL,
   n_skip_header <- 0L
 
   if (method == "local_model") {
+    backend <- .lm_resolve_backend(backend)
     for (pg in pages) {
       tbls <- tryCatch(
         .lm_page_tables(sess$path, pg, bbox = TRUE, backend = backend),
@@ -129,8 +130,8 @@ detect_tables <- function(sess, pages = NULL,
 #' @param min_rows Minimum data rows required (default `1`).
 #' @param max_header_chars Maximum first-column name length before skipping
 #'   (default `40`). Ignored when `method = "local_model"`.
-#' @param backend For `method = "local_model"`: `"liteparse"` or `"pleias"`.
-#'   `NULL` uses the installed one.
+#' @param backend For `method = "local_model"`: `"ocrformulas"`.
+#'   `NULL` uses ocrformulas.
 #' @return Named list: page number (character) → list of data frames.
 #' @export
 detect_tables_quietly <- function(path, pages = NULL,
@@ -145,6 +146,7 @@ detect_tables_quietly <- function(path, pages = NULL,
   out <- list()
 
   if (method == "local_model") {
+    backend <- .lm_resolve_backend(backend)
     for (pg in pages) {
       tbls <- tryCatch(.lm_page_tables(path, pg, bbox = TRUE, backend = backend), error = function(e) list())
       keep <- Filter(function(df) nrow(df) >= min_rows, tbls)

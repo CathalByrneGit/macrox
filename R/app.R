@@ -489,7 +489,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
             shiny::tags$dt(shiny::tags$code("llm")),
             shiny::tags$dd("Sends a rendered page image to an LLM. Best for complex or scanned layouts where other methods fail. Requires an API key."),
             shiny::tags$dt(shiny::tags$code("local_model")),
-            shiny::tags$dd("Small learned table-structure models on CPU, with two backends: liteparse (OCRia-nano) and pleias (Pleias-OCR, MIT licensed, reads a picture of the page). They keep spanning headers and tightly spaced columns separate and run offline after ", shiny::tags$code("setup_local_model()"), ". The OCRia-nano model is under its own licence (limits for larger organisations and competing services): see ", shiny::tags$code("?setup_local_model"), ".")
+            shiny::tags$dd("Pleias groups PDF text into tables. English PaddleOCR reads scanned pages. Both run locally in R after ", shiny::tags$code("setup_local_model()"), ".")
           )
         )
       )
@@ -716,7 +716,6 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
   # loop must not invalidate itself, or it would starve other inputs.
   dq <- new.env(parent = emptyenv())
   dq$pages <- integer(0)   # pages still to start
-  dq$jobs  <- list()       # running background `lit` processes
 
   # ── Dark mode ─────────────────────────────────────────────────────────────
   rv_dark <- shiny::reactiveVal(FALSE)
@@ -791,7 +790,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     rv$page_text   <- NULL
     rv$just_extracted <- NULL
     rv$detect_cache <- list(); rv$scan_results <- NULL
-    dq$pages <- integer(0); dq$jobs <- list(); rv$doc_total <- 0L; rv$doc_done <- 0L
+    dq$pages <- integer(0); rv$doc_total <- 0L; rv$doc_done <- 0L
     shiny::updateNumericInput(session, "viewer_page", max = rv$n_pages, value = 1)
 
     # Serve the file's own directory — no file copy needed
@@ -990,10 +989,6 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
                 "Finds tables on the page shown on the left (page ",
                 shiny::textOutput("lm_page_label", inline = TRUE),
                 "). If there is more than one, set Table index to the one you want."),
-              shiny::selectInput("local_model_backend", "Backend",
-                choices = c("liteparse (OCRia-nano)" = "liteparse",
-                            "pleias (MIT licensed)"  = "pleias"),
-                selected = .lm_resolve_backend(), width = "60%"),
               shiny::numericInput("local_model_table_index", "Table index", value = 1L, min = 1L, width = "40%"),
               shiny::checkboxInput("auto_detect", "Detect tables when I change page", value = TRUE),
               shiny::div(class = "d-flex gap-2 align-items-center mb-1",
@@ -1003,9 +998,8 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
               ),
               shiny::uiOutput("doc_scan_ui"),
               shiny::tags$small(class = "text-muted",
-                shiny::icon("microchip"), " Small CPU table models, about 1.5 s/page. Each backend needs ",
-                shiny::tags$code("setup_local_model()"), " once. liteparse (about 60 MB) uses the OCRia-nano model, which has its own licence with limits on larger organisations and competing services; pleias (about 115 MB) is MIT licensed and reads a picture of the page, so it also works on scans. See ",
-                shiny::tags$code("?setup_local_model"), "."
+                shiny::icon("microchip"), " Runs in R with ocrformulas. For offline use run ",
+                shiny::tags$code("macrox::setup_local_model()"), " once."
               )
             ),
             shiny::conditionalPanel(
@@ -1371,7 +1365,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
         new_step <- list(
           step = "select_table_local_model", label = label,
           page = page, table_index = tbl_idx, ocr = "auto",
-          backend = lm_backend())
+          backend = "ocrformulas")
         rv$steps <- .replace_or_append_extraction(rv$steps, label, new_step)
       } else if (method == "llm") {
         if (!requireNamespace("ellmer", quietly = TRUE))
@@ -1579,42 +1573,27 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
   # ── local_model: detect tables on the current page ────────────────────────
   # Results are cached per page, so revisiting a page (or following a link from
   # the document scan) is instant.
-  lm_backend <- function() {
-    shiny::isolate(input$local_model_backend) %||% .lm_resolve_backend()
-  }
-
-  # Cached detections belong to one backend: switching drops them (and any
-  # scan in progress) so the next page runs the newly chosen one.
-  shiny::observeEvent(input$local_model_backend, {
-    rv$detect_cache <- list(); rv$scan_results <- NULL
-    dq$pages <- integer(0); rv$doc_total <- 0L; rv$doc_done <- 0L
-  }, ignoreInit = TRUE)
 
   lm_page <- function(pg) {
     key   <- as.character(pg)
     cache <- shiny::isolate(rv$detect_cache)
     if (!is.null(cache[[key]])) return(cache[[key]])
-    tbls <- .lm_page_tables(shiny::isolate(rv$pdf_path), pg, bbox = TRUE,
-                            backend = lm_backend())
+    tbls <- .lm_page_tables(shiny::isolate(rv$pdf_path), pg, bbox = TRUE)
     cache[[key]] <- tbls
     rv$detect_cache <- cache
     tbls
   }
 
   lm_ready <- function() {
-    b <- lm_backend()
-    if (.lm_backend_ready(b)) return(TRUE)
-    shiny::showNotification(
-      paste0("The ", b, " backend is not installed. ", .lm_setup_hint(b),
-             " Then try again."),
-      type = "warning", duration = 8, id = "lm_missing")
-    FALSE
+    tryCatch(.lm_ready(), error = function(e) {
+      shiny::showNotification(conditionMessage(e), type = "warning", duration = 8, id = "lm_missing")
+      FALSE
+    })
   }
 
   auto_page <- shiny::debounce(shiny::reactive(rv$viewer_page), 400)
   shiny::observeEvent(
-    list(auto_page(), input$ext_method, input$auto_detect, rv$pdf_path,
-         input$local_model_backend), {
+    list(auto_page(), input$ext_method, input$auto_detect, rv$pdf_path), {
       req(rv$pdf_path, identical(input$ext_method, "local_model"),
           isTRUE(input$auto_detect))
       pg <- auto_page()
@@ -1636,11 +1615,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     }, ignoreInit = FALSE)
 
   # ── local_model: scan the whole document ──────────────────────────────────
-  # LiteParse runs as background processes (three at a time), polled from a
-  # timer, so the app stays responsive and the scan can be cancelled. Where
-  # background processes are unavailable (Windows) it does one blocking page per
-  # tick instead.
-  n_parallel <- 3L
+  # Process one page per timer tick so cancellation works between pages.
 
   store_page <- function(pg, tbls) {
     cache <- rv$detect_cache
@@ -1664,50 +1639,19 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
 
   shiny::observe({
     rv$doc_wake
-    if (length(dq$pages) == 0L && length(dq$jobs) == 0L) return()
+    if (!length(dq$pages)) return()
     shiny::invalidateLater(200, session)
     shiny::isolate({
       path <- rv$pdf_path
-      # collect finished jobs
-      for (k in rev(seq_along(dq$jobs))) {
-        job <- dq$jobs[[k]]
-        if (!.lm_job_done(job)) next
-        tbls <- tryCatch(.lm_job_result(job), error = function(e) list())
-        dq$jobs[[k]] <- NULL
-        # drop results for another PDF or a backend that is no longer selected
-        if (identical(job$path, path) && identical(job$backend, lm_backend())) {
-          store_page(job$page, tbls)
-        }
-        if (rv$doc_total > 0L) rv$doc_done <- rv$doc_done + 1L
-      }
-      # start more
-      async <- .lm_async_ok()
-      # at most one new job per tick: starting a Pleias job renders the page
-      # first, so starting all three at once would stall the app for a moment
-      started <- 0L
-      while (length(dq$pages) > 0L && (length(dq$jobs) < n_parallel) &&
-             (async || length(dq$jobs) == 0L) && started < 1L) {
-        started <- started + 1L
-        pg <- dq$pages[[1L]]
-        dq$pages <- dq$pages[-1L]
-        if (async) {
-          dq$jobs[[length(dq$jobs) + 1L]] <- tryCatch(
-            .lm_start_job(path, pg, backend = lm_backend(), parallel = n_parallel),
-            error = function(e) { store_page(pg, list()); NULL })
-          dq$jobs <- Filter(Negate(is.null), dq$jobs)
-        } else {
-          tbls <- tryCatch(.lm_page_tables(path, pg, bbox = TRUE, backend = lm_backend()),
-                           error = function(e) list())
-          store_page(pg, tbls)
-          if (rv$doc_total > 0L) rv$doc_done <- rv$doc_done + 1L
-          break
-        }
-      }
+      pg <- dq$pages[[1L]]
+      dq$pages <- dq$pages[-1L]
+      tryCatch(store_page(pg, .lm_page_tables(path, pg, bbox = TRUE)),
+               error = function(e) shiny::showNotification(conditionMessage(e), type = "error"))
+      rv$doc_done <- rv$doc_done + 1L
     })
   })
-
   shiny::observeEvent(input$scan_doc_cancel, {
-    dq$pages     <- integer(0)   # running jobs finish and are cached, uncounted
+    dq$pages     <- integer(0)
     rv$doc_total <- 0L
     rv$doc_done  <- 0L
   })

@@ -2,97 +2,17 @@
 % Please edit documentation in R/local_model.R
 \name{setup_local_model}
 \alias{setup_local_model}
-\title{Install a local_model backend}
+\title{Set up offline local table extraction in R}
 \usage{
-setup_local_model(
-  backend = c("liteparse", "pleias"),
-  python = "python3",
-  pip_options = character(0),
-  pull_model = TRUE,
-  revision = .lm_pleias_revision
-)
+setup_local_model(backend = "ocrformulas")
 }
 \arguments{
-\item{backend}{\code{"liteparse"} (default) or \code{"pleias"}.}
-
-\item{python}{Python interpreter used to create the environment
-(default \code{"python3"}).}
-
-\item{pip_options}{Extra pip flags, e.g.
-\code{c("--index-url", "https://pypi.internal.corp/simple")}.}
-
-\item{pull_model}{LiteParse only: download the \code{ocria-nano} model package
-(default \code{TRUE}). Without it LiteParse falls back to Tesseract, which is
-much weaker on tables.}
-
-\item{revision}{Pleias only: the Hugging Face revision (commit) of
-\code{PleIAs/Pleias-OCR} to download. The default is the one macrox was tested
-with.}
+\item{backend}{The only backend is "ocrformulas". Old "pleias" and
+"liteparse" values migrate with a warning.}
 }
-\value{
-The path to the \code{lit} executable (liteparse) or the model folder
-(pleias), invisibly.
-}
+\value{Named list of cached artifact paths, invisibly.}
 \description{
-\code{local_model} reads tables with a small ONNX model on CPU. It has two
-backends, which you can install side by side:
+Install ocrformulas from CathalByrneGit/ocrformulas, then run this once.
+Installs CPU ONNX Runtime if needed and caches the checksummed Pleias
+table model and English PaddleOCR detector and recogniser.
 }
-\details{
-\itemize{
-\item \code{"liteparse"}: LiteParse with LlamaIndex's OCRia-nano model (about 60 MB).
-Born-digital pages are read from the PDF text layer; scans use OCR.
-\item \code{"pleias"}: Pleias-OCR (about 115 MB of ONNX models, MIT licensed). It
-reads a picture of the page, so it works on scans and photos too, and it
-returns table positions even without a text layer.
-}
-
-Each backend gets its own private Python virtual environment, created and
-filled with pip. Run once per backend. \code{\link[=select_table_local_model]{select_table_local_model()}} and
-\code{\link[=detect_tables]{detect_tables()}} then find them automatically and use \code{liteparse} when both
-are installed, unless you pass \code{backend} or set
-\code{options(macrox.local_model_backend = "pleias")}.
-
-To use an existing LiteParse install instead, put \code{lit} on your \code{PATH}, or
-set \code{options(macrox.lit_path = "/path/to/lit")} or the \code{MACROX_LIT}
-environment variable. For Pleias, \code{options(macrox.pleias_python = ...)} and
-\code{options(macrox.pleias_model_dir = ...)} (or the \code{MACROX_PLEIAS_PYTHON} and
-\code{MACROX_PLEIAS_DIR} environment variables) point at your own Python and
-model folder.
-}
-\section{Licences differ by backend}{
-
-\strong{Pleias-OCR} (code and weights) is MIT licensed. Its Python package is
-downloaded from the model's Hugging Face repository, pinned to a fixed
-revision, and runs on your machine; read the repository before using it
-where that matters. Because it reads a picture, it can misread a number: on
-our test page it returned \verb{-3.2\%} for \verb{3.2\%}. When the PDF has a text layer,
-macrox checks each number against it, corrects a minus sign that is not in
-the text, and reports any other number that is not. Scans have no text layer
-to check against, so check signs and totals yourself.
-
-\strong{LiteParse} is Apache-2.0, but the OCRia-nano model it downloads is \strong{not}
-covered by macrox's MIT licence. It is licensed by LlamaIndex under the
-"OCRia-nano-1 Model License", a modified Open RAIL-M. In summary, you may
-not use it:
-\itemize{
-\item for any purpose if you, your employer or an entity you are affiliated with
-had more than US$2 million gross revenue in the prior year, or has raised
-more than US$2 million in funding, \strong{unless} your use is personal or for
-"Research Purposes" (non-commercial research, teaching and study;
-evaluating or benchmarking the model; or internal research that does not
-put the model or its output into a product, service or business workflow);
-\item to provide, or as part of, a "Competing Service" (document parsing, OCR or
-table extraction that competes with LlamaIndex's products), whatever your
-size, except for research.
-}
-
-A port of the licensed code to another language is a derivative that must
-carry the same licence. macrox does not bundle either model: they are
-downloaded from their authors, and the terms are shown at setup. For
-LiteParse a copy of the licence is saved next to the model (in the
-\code{liteparse/models/ocria-nano} folder of LiteParse's cache). This is a
-summary, not legal advice: read the licence, and contact LlamaIndex
-(\url{https://www.llamaindex.ai/contact}) about commercial use. Without the
-model, LiteParse falls back to Tesseract, which is weaker on tables.
-}
-

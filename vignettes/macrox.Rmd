@@ -120,10 +120,10 @@ sess |> select_table("calf_stream",  page = 9, method = "stream")
 
 ### local_model — small CPU table model
 
-A small learned table-structure model (LiteParse with OCRia-nano, about 60 MB) that runs on CPU as a subprocess. It keeps spanning headers and closely spaced numeric columns separate, reads the PDF text layer when there is one, and falls back to OCR for scans. About 1.5 s per page, fully offline after setup.
+The R package ocrformulas runs Pleias on positioned PDF text and falls back to English PaddleOCR for scans. Install pdftools and CathalByrneGit/ocrformulas before setup. No Python or Go is required.
 
 ```{r local-model, eval = FALSE}
-setup_local_model()   # once: pip install liteparse + model
+setup_local_model()   # once per machine
 
 sess |> detect_tables(pages = 1:20, method = "local_model")
 sess |> select_table_local_model("financials", page = 10, table_index = 1)
