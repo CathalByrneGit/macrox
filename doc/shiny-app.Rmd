@@ -83,20 +83,16 @@ The **method** controls *how* the table is read:
 | `lattice` | Clean tables with visible grid lines (needs Java, through tabulapdf). |
 | `stream` | Tables aligned with spaces rather than lines (tabulapdf). |
 | `llm` | Complex or scanned layouts, using an LLM that reads an image of the page. Needs an API key. |
-| `local_model` | Small offline table-structure models (`pleias` or `liteparse`) for spanning headers, tight columns and scans. Run `setup_local_model()` once first. |
+| `local_model` | Offline table extraction with ocrformulas. Run `setup_local_model()` once first. |
 
 ### Let the model find the tables
 
-With the `local_model` method selected, the Box, Index and Fuzzy options disappear and macrox finds the tables on the page for you. A **Backend** menu picks the model: `pleias` (MIT licensed, reads a picture of the page, so it also works on scans) or `liteparse` (the OCRia-nano model, which has its own licence with limits on larger organisations and competing services). Each needs `setup_local_model()` once; see `?setup_local_model`. Switching backend clears the detected tables so the next page uses the one you chose.
-
-```{r shot-local-model, echo = FALSE, eval = TRUE, fig.alt = "The Extract tab on page 9 with local_model selected. A dashed amber box numbered 1 outlines the calf births table on the page. Beside it, a card reads Table 1, 27 by 9. Below it are a Backend menu set to pleias (MIT licensed), a Table index field, a Detect tables checkbox and a Scan whole document button, with a single page chip, p.9."}
-shot("app-local-model.png")
-```
+Choose **Local model** to extract tables directly in R. The app uses embedded text first and English PaddleOCR when no table is found.
 
 - **Detect on page change.** With *Detect tables when I change page* ticked (the default), macrox runs the model on each page you visit and lists what it found as cards. Each result is remembered, so returning to a page is instant.
-- **Boxes on the page.** Every detected table is outlined and numbered on the page image, matching its card. The position comes from the PDF's text layer, so scanned pages still get cards but no box.
+- **Boxes on the page.** Table positions come from the extracted lines, scaled to PDF points on scans.
 - **Extract** takes the table from the page you are looking at. If the page has more than one, set **Table index** to the number drawn on the one you want. Tables that were already detected are reused, so the model does not run twice.
-- **Scan whole document** checks every page in the background, three at a time, and keeps the app usable while it runs. A 64-page report takes about 25 seconds on four cores. Pages with tables appear as chips (`p.9`, `p.12`, ...); click one to jump there. Use **Cancel** to stop early.
+- **Scan whole document** processes one page per timer tick. Click a page number to open it. Cancellation takes effect between pages.
 
 The Preview under the buttons scrolls instead of paging, with the column names kept in view, and the method, label and other fields stay as you set them after an extraction.
 

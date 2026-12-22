@@ -505,129 +505,27 @@ a warning.</p>
 </div>
 <div id="local_model" class="section level2">
 <h2><code>local_model</code></h2>
-<p>Small learned table-structure models that run on CPU as a subprocess.
-They predict the cell grid, so spanning headers and closely spaced
-numeric columns stay separate where <code>bbox</code> merges them (the
-“10,443 21,997 3,753” problem). There are two backends, and you can
-install both:</p>
-<table>
-<colgroup>
-<col width="20%" />
-<col width="20%" />
-<col width="20%" />
-<col width="20%" />
-<col width="20%" />
-</colgroup>
-<thead>
-<tr class="header">
-<th>Backend</th>
-<th>Model</th>
-<th>Size</th>
-<th>Reads</th>
-<th>Licence</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td><code>pleias</code></td>
-<td>Pleias-OCR (ONNX)</td>
-<td>about 115 MB</td>
-<td>a picture of the page, so scans and photos work, and it returns
-table positions without a text layer</td>
-<td>MIT</td>
-</tr>
-<tr class="even">
-<td><code>liteparse</code></td>
-<td>LiteParse + OCRia-nano (ONNX)</td>
-<td>about 60 MB</td>
-<td>the PDF text layer on born-digital pages, OCR on scans</td>
-<td>the OCRia-nano model has its own restrictive licence</td>
-</tr>
-</tbody>
-</table>
-<p>Each backend shows its licence terms when you set it up, and the full
-text is in <code>?setup_local_model</code>. In short, the OCRia-nano
-model may not be used by anyone whose employer or affiliated entity had
-more than US$2 million in revenue last year or has raised more than US$2
-million (unless the use is personal or for research), nor in a competing
-document-parsing service at any size; Pleias-OCR has no such limits.
-macrox does not bundle either model. This is a summary, not legal
-advice.</p>
-<p>On the AIM report’s calf-births table (page 9, 216 numeric cells, 4
-CPU cores) both backends return a 27 × 9 table in 1 to 3 s per page.
-LiteParse’s numbers all match the PDF, because they come from the text
-layer. Pleias misread two percentages with a spurious minus sign
-(<code>-3.2%</code> for <code>3.2%</code>).</p>
-<p>Across eight more pages of the same report (10, 11, 12, 14, 15, 18,
-22 and 30), scored against the PDF’s text layer:</p>
-<table>
-<colgroup>
-<col width="33%" />
-<col width="33%" />
-<col width="33%" />
-</colgroup>
-<thead>
-<tr class="header">
-<th></th>
-<th><code>liteparse</code></th>
-<th><code>pleias</code></th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>Pages where a table was found</td>
-<td>4 of 8</td>
-<td>8 of 8</td>
-</tr>
-<tr class="even">
-<td>Numbers returned</td>
-<td>exact on every cell it returned</td>
-<td>1,283, of which all but 4 matched the PDF text (one sign error was
-corrected automatically; the other four, on page 15, were not)</td>
-</tr>
-</tbody>
-</table>
-<p>So on this document LiteParse was exact but missed half of the pages
-with tables, while Pleias found them all at the cost of a small error
-rate (about 0.5% of cells overall, counting page 9). Pleias also found
-tables on more pages of the whole report (49 of 64 against 25), which we
-did not check one by one. This is one document, not a benchmark.</p>
-<p>To guard against the misreads, when the PDF has a text layer macrox
-checks each Pleias number against it. A cell with a leading minus that
-is not in the text, but whose unsigned form is, is corrected, and any
-other number that is not in the text is reported (“may be OCR errors”)
-so you can check it against the page. Pages with no text layer (scans)
-cannot be checked this way, so check signs and totals there
-yourself.</p>
-<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">setup_local_model</span>(<span class="st">&quot;pleias&quot;</span>)      <span class="co"># once per backend (about 115 MB)</span></span>
-<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="fu">setup_local_model</span>(<span class="st">&quot;liteparse&quot;</span>)   <span class="co"># (about 60 MB)</span></span>
-<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a></span>
-<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">select_table_local_model</span>(<span class="st">&quot;calves&quot;</span>, <span class="at">page =</span> <span class="dv">9</span>, <span class="at">backend =</span> <span class="st">&quot;pleias&quot;</span>)</span>
-<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a></span>
-<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a><span class="co"># Scan a range of pages (one call per page)</span></span>
-<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">detect_tables</span>(<span class="at">pages =</span> <span class="dv">8</span><span class="sc">:</span><span class="dv">12</span>, <span class="at">method =</span> <span class="st">&quot;local_model&quot;</span>, <span class="at">backend =</span> <span class="st">&quot;pleias&quot;</span>)</span>
-<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a></span>
-<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a><span class="co"># Or choose once for the session</span></span>
-<span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a><span class="fu">options</span>(<span class="at">macrox.local_model_backend =</span> <span class="st">&quot;pleias&quot;</span>)</span></code></pre></div>
-<p>The backend is recorded in the macro step, so a replay uses the same
-one. If you leave <code>backend</code> out, macrox uses
-<code>options(macrox.local_model_backend)</code> if set, otherwise
-whichever is installed (<code>liteparse</code> first when both are).
-Multi-level headers are joined with <code>.</code>,
-e.g. <code>Calves.born.to.Beef.Bull.Male</code>. No reticulate is
-needed. If you already have <code>lit</code> on your <code>PATH</code>,
-or set <code>options(macrox.lit_path = ...)</code> /
-<code>MACROX_LIT</code>, LiteParse’s setup is not required;
-<code>options(macrox.pleias_python = ...)</code> and
-<code>options(macrox.pleias_model_dir = ...)</code> do the same for
-Pleias.</p>
+<p>Run both models locally in R with CPU ONNX Runtime. Pleias groups
+embedded text into table cells. If no table is found, English PaddleOCR
+reads the page and Pleias groups the recognised lines. Use
+<code>ocr = &quot;off&quot;</code> to skip that fallback. Check totals and signs
+on scans, where there is no text layer for comparison. The first row
+supplies column labels if no header is detected.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="st">&quot;pdftools&quot;</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a>remotes<span class="sc">::</span><span class="fu">install_github</span>(<span class="st">&quot;CathalByrneGit/ocrformulas&quot;</span>)</span>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a><span class="fu">setup_local_model</span>()</span>
+<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">select_table_local_model</span>(<span class="st">&quot;calves&quot;</span>, <span class="at">page =</span> <span class="dv">9</span>)</span>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">detect_tables</span>(<span class="at">pages =</span> <span class="dv">8</span><span class="sc">:</span><span class="dv">12</span>, <span class="at">method =</span> <span class="st">&quot;local_model&quot;</span>)</span></code></pre></div>
+<p>Extraction works offline after setup. Macro steps record
+<code>ocrformulas</code>. Old backend names trigger a migration warning.
+Review table indices and headers because the new reader can group cells
+differently.</p>
 <div id="local_model-vs-llm" class="section level3">
 <h3>local_model vs LLM</h3>
 <p>Both handle scanned PDFs. Choose <code>local_model</code> when:</p>
 <ul>
 <li>You need <strong>offline / air-gapped</strong> operation</li>
-<li>You process <strong>many pages</strong> (about 1.5 s per page on
-CPU, no per-page cost)</li>
+<li>You process many pages without per-page API charges</li>
 <li>You want <strong>spanning headers</strong> kept as separate
 levels</li>
 </ul>

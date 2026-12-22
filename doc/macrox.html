@@ -477,12 +477,11 @@ other methods).</p>
 </div>
 <div id="local_model-small-cpu-table-model" class="section level3">
 <h3>local_model — small CPU table model</h3>
-<p>A small learned table-structure model (LiteParse with OCRia-nano,
-about 60 MB) that runs on CPU as a subprocess. It keeps spanning headers
-and closely spaced numeric columns separate, reads the PDF text layer
-when there is one, and falls back to OCR for scans. About 1.5 s per
-page, fully offline after setup.</p>
-<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">setup_local_model</span>()   <span class="co"># once: pip install liteparse + model</span></span>
+<p>The R package ocrformulas runs Pleias on positioned PDF text and
+falls back to English PaddleOCR for scans. Install pdftools and
+CathalByrneGit/ocrformulas before setup. No Python or Go is
+required.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">setup_local_model</span>()   <span class="co"># once per machine</span></span>
 <span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a></span>
 <span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">detect_tables</span>(<span class="at">pages =</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">20</span>, <span class="at">method =</span> <span class="st">&quot;local_model&quot;</span>)</span>
 <span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a>sess <span class="sc">|&gt;</span> <span class="fu">select_table_local_model</span>(<span class="st">&quot;financials&quot;</span>, <span class="at">page =</span> <span class="dv">10</span>, <span class="at">table_index =</span> <span class="dv">1</span>)</span></code></pre></div>
