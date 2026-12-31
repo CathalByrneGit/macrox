@@ -34,7 +34,6 @@ Suggests:
     bslib,
     DT,
     rstudioapi,
-    reticulate,
     jsonlite,
     tabulapdf,
     ellmer,

@@ -11,14 +11,11 @@ select_item(
   cast = NULL,
   page = NULL,
   area = NULL,
-  backend = c("llm", "gliner"),
   chat = NULL,
   provider = getOption("macrox.llm.provider", "anthropic"),
   model = getOption("macrox.llm.model", NULL),
   base_url = NULL,
-  dpi = 120L,
-  gliner_model = "fastino/gliner2-base-v1",
-  all_matches = FALSE
+  dpi = 120L
 )
 }
 \arguments{
@@ -26,74 +23,45 @@ select_item(
 
 \item{label}{Character label for the item (e.g. \code{"invoice_number"}).}
 
-\item{prompt}{Description of the field to extract.  For the LLM backend
-this is the full instruction; for GLiNER it is the field description
-passed alongside \code{label} as the entity type.}
+\item{prompt}{The instruction for the LLM describing the field to extract.}
 
 \item{cast}{Optional type to cast the returned string to: \code{"character"}
 (default), \code{"numeric"}, \code{"integer"}, or \code{"date:<fmt>"} e.g.
 \code{"date:\%d/\%m/\%Y"}.}
 
-\item{page}{Page number.  For \code{backend = "llm"}, \code{NULL} sends all page text
-and a non-NULL value renders an image.  For \code{backend = "gliner"}, \code{NULL}
-uses all pages' text and a non-NULL value uses only that page's text
-(no image rendering).}
+\item{page}{Page number.  \code{NULL} sends all of the document's text and a
+non-NULL value renders that page as an image.}
 
 \item{area}{Named \code{c(top, left, bottom, right)} in PDF points.  Only used
-when \code{backend = "llm"} and \code{page} is non-NULL.}
+when \code{page} is non-NULL.}
 
-\item{backend}{Extraction backend: \code{"llm"} (default, requires ellmer) or
-\code{"gliner"} (local GLiNER2 model, requires reticulate + gliner2 Python
-package installed via \code{\link[=setup_gliner]{setup_gliner()}}).}
-
-\item{chat}{An existing \code{ellmer} Chat object.  Only used when
-\code{backend = "llm"}.  See \code{\link[=select_table_llm]{select_table_llm()}}.}
+\item{chat}{An existing \code{ellmer} Chat object.  See \code{\link[=select_table_llm]{select_table_llm()}}.}
 
 \item{provider}{LLM provider (default \code{"anthropic"}).  Only used when
-\code{backend = "llm"} and \code{chat} is \code{NULL}.}
+\code{chat} is \code{NULL}.}
 
-\item{model}{Model name.  Only used when \code{backend = "llm"}.}
+\item{model}{Model name.}
 
 \item{base_url}{Base URL for \code{"openai_compatible"} providers.}
 
-\item{dpi}{Render resolution when \code{backend = "llm"} and \code{page} is set
-(default 120).}
-
-\item{gliner_model}{GLiNER2 model name (HuggingFace repo).  Only used when
-\code{backend = "gliner"}.  Default \code{"fastino/gliner2-base-v1"} (205M
-params); use \code{"fastino/gliner2-large-v1"} for higher accuracy, or a
-GLiNER2.5 model (\code{"fastino/gliner2.5-small-v1"}, \code{"-base-v1"},
-\code{"-multi-v1"}).  See \code{\link[=setup_gliner]{setup_gliner()}}.}
-
-\item{all_matches}{Logical; only used when \code{backend = "gliner"}.  If \code{TRUE},
-return every occurrence of the entity found in the text as a character
-vector instead of just the first match.  Default \code{FALSE}.}
+\item{dpi}{Render resolution when \code{page} is set (default 120).}
 }
 \value{
 \code{sess} invisibly (step is recorded).
 }
 \description{
-Extracts a single structured value from a PDF using either an LLM or a
-local GLiNER2 model.  Results are stored in \code{sess$items[[label]]} and
-recorded as a step.
+Extracts a single structured value from a PDF using an LLM. Results are
+stored in \code{sess$items[[label]]} and recorded as a step.
 }
 \examples{
 \dontrun{
-# LLM backend (default)
 sess |> select_item("invoice_number",
   prompt = "Extract the invoice ID or reference number.")
 
-# GLiNER backend — local, no API key needed
-setup_gliner()
-sess |> select_item("invoice_number",
-  prompt  = "Invoice ID or reference number",
-  backend = "gliner")
-
-# GLiNER on a specific page
+# From a specific page, as an image
 sess |> select_item("total_amount",
-  prompt  = "Grand total amount payable",
-  page    = 1L,
-  cast    = "numeric",
-  backend = "gliner")
+  prompt = "Grand total amount payable",
+  page   = 1L,
+  cast   = "numeric")
 }
 }

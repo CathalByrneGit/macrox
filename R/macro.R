@@ -282,6 +282,20 @@ mx_replay_batch <- function(files, macro, macro_path = ".", params = list(),
 #  .dispatch_step() — internal                                                 #
 # --------------------------------------------------------------------------- #
 
+# GLiNER was removed. Macros recorded with it fail with a pointer to the fix.
+.gliner_removed <- function(step) {
+  what <- if (identical(step$step, "select_item")) {
+    "a select_item step that used the GLiNER backend"
+  } else {
+    paste0("a ", step$step, " step, which needed GLiNER")
+  }
+  cli::cli_abort(c(
+    "This macro has {what}, and GLiNER has been removed from macrox.",
+    "i" = "For a single field, change the step to the LLM version (delete {.code backend: gliner}) or re-record it with {.fn select_item}.",
+    "i" = "Structured records ({.code select_struct}) have no replacement here; extract the table with {.fn select_table_local_model} instead."
+  ), call = NULL)
+}
+
 .dispatch_step <- function(sess, step) {
   switch(step$step,
 
@@ -424,38 +438,23 @@ mx_replay_batch <- function(files, macro, macro_path = ".", params = list(),
       strict = isTRUE(step$strict)
     ),
 
-    select_item = select_item(
-      sess,
-      label        = step$label,
-      prompt       = step$prompt,
-      cast         = step$cast,
-      page         = step$page,
-      area         = step$area,
-      backend      = step$backend      %||% "llm",
-      provider     = step$provider     %||% "anthropic",
-      model        = step$model,
-      base_url     = step$base_url,
-      dpi          = step$dpi          %||% 120L,
-      gliner_model = step$gliner_model %||% "fastino/gliner2-base-v1",
-      all_matches  = isTRUE(step$all_matches)
-    ),
+    select_item = {
+      if (identical(step$backend, "gliner")) .gliner_removed(step)
+      select_item(
+        sess,
+        label        = step$label,
+        prompt       = step$prompt,
+        cast         = step$cast,
+        page         = step$page,
+        area         = step$area,
+        provider     = step$provider     %||% "anthropic",
+        model        = step$model,
+        base_url     = step$base_url,
+        dpi          = step$dpi          %||% 120L
+      )
+    },
 
-    select_struct = select_struct(
-      sess,
-      label        = step$label,
-      entity       = step$entity       %||% step$label,
-      fields       = unlist(step$fields),
-      list_fields  = unlist(step$list_fields) %||% character(0),
-      enum_fields  = unlist(step$enum_fields) %||% character(0),
-      page         = step$page         %||% 1L,
-      gliner_model = step$gliner_model %||% "fastino/gliner2-base-v1"
-    ),
-
-    struct_to_df = struct_to_df(
-      sess,
-      label          = step$label,
-      min_confidence = step$min_confidence
-    ),
+    select_struct = , struct_to_df = .gliner_removed(step),
 
     cli::cli_abort("Unknown step type: {.val {step$step}}")
   )

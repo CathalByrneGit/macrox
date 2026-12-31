@@ -3,8 +3,16 @@
 * Local table extraction now uses ocrformulas exclusively. Install the R
   dependencies and rerun setup_local_model() once. Legacy backend names
   warn and migrate on replay. Review table indices and headers.
-* Document scans run one page at a time in R. Python is only initialised
-  when explicitly using the separate GLiNER field extractor.
+* Document scans run one page at a time in R.
+* GLiNER is removed. The `gliner` backend of `select_item()` is gone, along with
+  `setup_gliner()`, `close_gliner()`, `select_items_batch()`, `select_struct()`,
+  `struct_to_df()` and the app's Struct tab and Batch (GLiNER) dialog.
+  `select_item()` now uses an LLM only, and its `backend`, `gliner_model` and
+  `all_matches` arguments are gone. `reticulate` is no longer a suggested
+  package, so macrox no longer needs Python at all. A macro that has a GLiNER
+  step stops on replay with a message saying so; delete `backend: gliner` from
+  `select_item` steps to run them with the LLM, and remove `select_struct` and
+  `struct_to_df` steps.
 
 # macrox 0.1.0
 
@@ -104,15 +112,6 @@ the macro, but the operation is the tidyverse verb instead of hand-written code:
   `clean_numbers_df()` stays.
 * Expression errors from `add_column()` / `filter_rows()` now come from `dplyr`
   (for example "`w` must be size 4 or 1, not 3").
-
-## GLiNER
-
-* GLiNER2.5 models (`fastino/gliner2.5-small-v1`, `-base-v1`, `-multi-v1`) can be
-  used wherever a `gliner_model` is accepted, and are offered in the app's GLiNER
-  model menus. The loader now uses `AutoExtractor`, which also loads the existing
-  `gliner2-*-v1` models, and falls back to the old class on older `gliner2`
-  versions. `setup_gliner()` now installs `gliner2[local]>=2.2.0`. The default
-  model is unchanged.
 
 ## Fixes
 
