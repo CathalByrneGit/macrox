@@ -187,9 +187,6 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
               shiny::actionButton("open_extract_item", "Extract item",
                                   icon  = shiny::icon("plus"),
                                   class = "btn-warning btn-sm"),
-              shiny::actionButton("open_batch_items", "Batch (GLiNER)",
-                                  icon  = shiny::icon("layer-group"),
-                                  class = "btn-outline-warning btn-sm"),
               shiny::downloadButton("dl_items_csv", "Download CSV",
                                     icon  = shiny::icon("file-csv"),
                                     class = "btn-success btn-sm")
@@ -610,10 +607,6 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
           shinyjs.show('item_spinner');
         }
       }
-      if (e.target.closest && e.target.closest('#do_batch_items')) {
-        document.getElementById('item_spinner_text').textContent = 'Extracting batch\u2026';
-        shinyjs.show('item_spinner');
-      }
     });
   ")
   # Fixed-position extraction spinner — outside any renderUI (never recreated).
@@ -692,7 +685,6 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
     n_pages         = 1L,
     tables          = list(),
     items           = list(),
-    structs         = list(),
     steps           = list(),
     active_label    = NULL,
     viewer_page     = 1L,
@@ -911,8 +903,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
         bslib::card_header(shiny::icon("sliders"), " Extraction controls"),
         bslib::card_body(
           shiny::textInput("ext_label",  "Label",  placeholder = "e.g. calf_monthly"),
-          shiny::conditionalPanel(
-            "input.ext_tab !== 'Struct'",
+          shiny::tagList(
             shiny::selectInput("ext_method", "Method",
                                choices = c("bbox", "lattice", "stream", "llm", "local_model"),
                                selected = "bbox")
@@ -957,32 +948,11 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
               shiny::textInput("ext_label_match", "Caption text",
                                placeholder = "e.g. Mart Movements by Breed"),
               shiny::numericInput("ext_max_dist", "Max distance", 0.2, min = 0, max = 1, step = 0.05)
-            ),
-            bslib::nav_panel("Struct",
-              shiny::textInput("gs_entity", "Entity",
-                placeholder = "e.g. product, invoice, person"),
-              shiny::textInput("gs_page", "Page(s)",
-                placeholder = "1  or  1,3  or  1-5"),
-              shiny::textAreaInput("gs_fields", "Fields (one per line)",
-                placeholder = paste(
-                  "name: Full product name",
-                  "price: Price with currency",
-                  "tier [basic|premium]: Subscription tier",
-                  "features [list]: Key features",
-                  sep = "\n"),
-                rows = 5),
-              shiny::selectInput("gs_model", "GLiNER model", choices = .gliner_models),
-              shiny::tags$small(class = "text-muted",
-                shiny::icon("robot"), " Requires ",
-                shiny::tags$code("setup_gliner()"), ". ",
-                "Annotate: ", shiny::tags$code("[list]"), " for multi-value, ",
-                shiny::tags$code("[v1|v2]"), " for enum. One row per entity found.")
             )
           )
           ),
           shiny::uiOutput("scan_results_ui"),
-          shiny::conditionalPanel(
-            "input.ext_tab !== 'Struct'",
+          shiny::tagList(
             shiny::conditionalPanel(
               "input.ext_method == 'local_model'",
               shiny::p(class = "small mb-2",
@@ -1268,9 +1238,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
 
     result <- tryCatch({
 
-      struct_done <- FALSE
-
-      if (identical(method, "local_model") && !identical(tab, "Struct")) {
+      if (identical(method, "local_model")) {
         # The tabs are hidden for local_model; it works on the visible page.
         page <- as.integer(rv$viewer_page)
         area <- NULL
@@ -1304,45 +1272,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
         found <- .fuzzy_find_page(list(text = rv$page_text), lm, "jw", input$ext_max_dist)
         page <- found$page; header_rows <- 1L; table_index <- 1L
         area <- NULL; label_match <- lm
-      } else if (tab == "Struct") {
-        page <- .parse_page_range(input$gs_page %||% "") %||% 1L
-        fields_text <- trimws(input$gs_fields %||% "")
-        if (!nzchar(fields_text)) stop("Define at least one field in the Struct tab.")
-        parsed <- .parse_struct_fields(fields_text)
-        if (length(parsed$fields) == 0L) stop("No valid 'field: description' pairs found.")
-        gs_model <- input$gs_model %||% "fastino/gliner2-base-v1"
-        tmp <- new.env(parent = emptyenv())
-        tmp$path <- rv$pdf_path; tmp$tables <- list(); tmp$items <- list()
-        tmp$structs <- list(); tmp$steps <- list()
-        class(tmp) <- "macrox_session"
-        entity_val <- trimws(input$gs_entity %||% "")
-        if (!nzchar(entity_val)) entity_val <- label
-        select_struct(tmp, label = label, entity = entity_val,
-          fields = parsed$fields, list_fields = parsed$list_fields,
-          enum_fields = parsed$enum_fields,
-          page = page, gliner_model = gs_model)
-        struct_to_df(tmp, label)
-        df <- tmp$tables[[label]]
-        if (is.null(df) || nrow(df) == 0L) stop("No structured records found.")
-        rv$tables[[label]] <- df
-        rv$structs[[label]] <- tmp$structs[[label]]
-        for (s in tmp$steps) {
-          rv$steps <- .replace_or_append_extraction(rv$steps, label, s)
-        }
-        rv$active_label <- label
-        rv$active_area  <- NULL
-        first_page <- if (is.list(page)) page[[1L]] else page[[1L]]
-        shiny::updateNumericInput(session, "viewer_page", value = first_page)
-        shiny::showNotification(
-          paste0("Extracted struct '", label, "': ", nrow(df), " record",
-                 if (nrow(df) == 1L) "" else "s", " \u00d7 ", ncol(df), " field",
-                 if (ncol(df) == 1L) "" else "s"),
-          type = "message"
-        )
-        struct_done <- TRUE
       }
-
-      if (!isTRUE(struct_done)) {
 
       if (method == "local_model") {
         tbl_idx <- as.integer(input$local_model_table_index %||% 1L)
@@ -1433,7 +1363,6 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
         paste0("Extracted '", label, "': ", nrow(df), " \u00d7 ", ncol(df)),
         type = "message"
       )
-      } # end if (!isTRUE(struct_done))
       "ok"
     }, error = function(e) e$message)
 
@@ -2245,7 +2174,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
               },
               shiny::tags$small(class = "text-muted",
                 item$cast, " \u00b7 ",
-                if (identical(item$backend, "gliner")) "GLiNER" else item$provider %||% "llm")
+                item$provider %||% "llm")
             ),
             shiny::div(
               class = "ms-auto d-flex gap-1",
@@ -2330,18 +2259,9 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
       title = "Extract item",
       shiny::p(class = "text-muted small",
         "Items are single metadata fields (invoice number, date, total etc.) ",
-        "extracted via LLM or the local GLiNER model."),
-      # Label + backend on the same row
-      shiny::div(
-        class = "d-flex gap-2 mb-2 align-items-end",
-        shiny::div(class = "flex-fill",
-          shiny::textInput("new_item_label", "Label",
-                           placeholder = "e.g. invoice_number")),
-        shiny::div(
-          shiny::selectInput("new_item_backend", "Backend",
-            choices  = c("LLM" = "llm", "GLiNER (local)" = "gliner"),
-            selected = "llm", width = "160px"))
-      ),
+        "extracted by an LLM (needs an API key)."),
+      shiny::textInput("new_item_label", "Label",
+                       placeholder = "e.g. invoice_number"),
       shiny::textAreaInput("new_item_prompt", "Prompt / field description",
                            placeholder = "Extract the invoice ID or reference number.",
                            rows = 2),
@@ -2354,36 +2274,15 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
         shiny::textInput("new_item_page", "Page(s) (blank = whole file)",
                          placeholder = "1  or  1,3  or  1-5", width = "35%")
       ),
-      # LLM-only: provider selector
-      shiny::conditionalPanel(
-        "input.new_item_backend == 'llm'",
-        shiny::selectizeInput("new_item_provider", "Provider",
+      # Provider
+      shiny::selectizeInput("new_item_provider", "Provider",
           choices = c("anthropic", "openai", "google_gemini", "openrouter",
                       "groq", "mistral", "deepseek", "ollama", "openai_compatible"),
           selected = "anthropic",
-          options = list(create = TRUE, createOnBlur = TRUE))
-      ),
-      # GLiNER-only: model selector + all_matches + setup hint
+          options = list(create = TRUE, createOnBlur = TRUE)),
+      # Area coordinates, shown when a single page is specified
       shiny::conditionalPanel(
-        "input.new_item_backend == 'gliner'",
-        shiny::div(
-          class = "d-flex gap-2 align-items-end",
-          shiny::div(class = "flex-fill",
-            shiny::selectInput("new_item_gliner_model", "GLiNER model",
-              choices = .gliner_models,
-              selected = "fastino/gliner2-base-v1")),
-          shiny::div(class = "pb-2",
-            shiny::checkboxInput("new_item_all_matches", "All matches", value = FALSE))
-        ),
-        shiny::tags$small(class = "text-muted",
-          shiny::icon("robot"),
-          " Requires ", shiny::tags$code("setup_gliner()"),
-          " \u2014 run once, then restart R. ",
-          shiny::tags$em("All matches"), " returns every occurrence found.")
-      ),
-      # Area coordinates — LLM only, shown when a page is specified
-      shiny::conditionalPanel(
-        "input.new_item_backend == 'llm' && /^\\s*\\d+\\s*$/.test(input.new_item_page || '')",
+        "/^\\s*\\d+\\s*$/.test(input.new_item_page || '')",
         shiny::div(
           class = "border rounded p-2 mb-2",
           style = "background:var(--raised);",
@@ -2437,7 +2336,6 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
   shiny::observeEvent(input$do_extract_item, {
     lbl     <- trimws(input$new_item_label %||% "")
     prompt  <- trimws(input$new_item_prompt %||% "")
-    backend <- input$new_item_backend %||% "llm"
     if (nchar(lbl) == 0 || nchar(prompt) == 0) {
       shinyjs::hide("item_spinner")
       shiny::showNotification("Label and prompt are required.", type = "warning")
@@ -2448,17 +2346,12 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
       return()
     }
     page_raw <- trimws(input$new_item_page %||% "")
-    page_val <- if (backend == "gliner") {
-      .parse_page_range(page_raw)
-    } else {
-      if (nzchar(page_raw)) as.integer(page_raw) else NULL
-    }
-    cast_val         <- input$new_item_cast %||% "character"
-    gliner_model_val <- input$new_item_gliner_model %||% "fastino/gliner2-base-v1"
-    provider_val     <- input$new_item_provider %||% "anthropic"
+    page_val <- if (nzchar(page_raw)) as.integer(page_raw) else NULL
+    cast_val     <- input$new_item_cast %||% "character"
+    provider_val <- input$new_item_provider %||% "anthropic"
 
-    # Area only applies to LLM + page is set + all four coords filled
-    area_val <- if (backend == "llm" && !is.null(page_val) &&
+    # Area only applies when a page is set and all four coords are filled
+    area_val <- if (!is.null(page_val) &&
                     !is.na(input$new_item_top)    && !is.na(input$new_item_left) &&
                     !is.na(input$new_item_bottom) && !is.na(input$new_item_right)) {
       c(top    = input$new_item_top,    left   = input$new_item_left,
@@ -2471,28 +2364,14 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
       tmp$tables <- list(); tmp$items <- list(); tmp$steps <- list()
       tmp$.replaying <- TRUE; class(tmp) <- "macrox_session"
 
-      all_matches_val <- isTRUE(input$new_item_all_matches) && backend == "gliner"
-      if (backend == "gliner") {
-        select_item(tmp, label = lbl, prompt = prompt,
-                    cast = cast_val, page = page_val,
-                    backend = "gliner", gliner_model = gliner_model_val,
-                    all_matches = all_matches_val)
-        rv$steps <- .module_record(rv$steps, list(
-          step = "select_item", label = lbl, prompt = prompt,
-          cast = cast_val, page = page_val,
-          backend = "gliner", gliner_model = gliner_model_val,
-          all_matches = all_matches_val
-        ), session = NULL)
-      } else {
-        select_item(tmp, label = lbl, prompt = prompt,
-                    cast = cast_val, page = page_val, area = area_val,
-                    backend = "llm", provider = provider_val, dpi = 120L)
-        rv$steps <- .module_record(rv$steps, list(
-          step = "select_item", label = lbl, prompt = prompt,
-          cast = cast_val, page = page_val, area = area_val,
-          backend = "llm", provider = provider_val, dpi = 120L
-        ), session = NULL)
-      }
+      select_item(tmp, label = lbl, prompt = prompt,
+                  cast = cast_val, page = page_val, area = area_val,
+                  provider = provider_val, dpi = 120L)
+      rv$steps <- .module_record(rv$steps, list(
+        step = "select_item", label = lbl, prompt = prompt,
+        cast = cast_val, page = page_val, area = area_val,
+        provider = provider_val, dpi = 120L
+      ), session = NULL)
 
       rv$items[[lbl]] <- tmp$items[[lbl]]
       shinyjs::hide("item_spinner")
@@ -2518,11 +2397,10 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
       shiny::showNotification("Prompt is required.", type = "warning")
       return()
     }
-    # Reuse original step's backend/provider, falling back to llm/anthropic
+    # Reuse the original step's provider, falling back to anthropic
     orig_step <- Filter(function(s)
       isTRUE(s$step == "select_item") && identical(s$label, l), rv$steps)
     orig_step <- if (length(orig_step) > 0L) orig_step[[1L]] else list()
-    backend      <- orig_step$backend  %||% "llm"
     provider_val <- orig_step$provider %||% "anthropic"
 
     tryCatch({
@@ -2532,7 +2410,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
       tmp$.replaying <- TRUE; class(tmp) <- "macrox_session"
       select_item(tmp, label = l, prompt = prompt,
                   cast = cast_val, page = page_val,
-                  backend = backend, provider = provider_val, dpi = 120L)
+                  provider = provider_val, dpi = 120L)
       rv$items[[l]] <- tmp$items[[l]]
       # Update the matching step record
       rv$steps <- lapply(rv$steps, function(s) {
@@ -2547,112 +2425,6 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
         type = "message")
     }, error = function(e) {
       shiny::showNotification(paste("Re-extraction failed:", e$message), type = "error")
-    })
-  })
-
-  # ── Batch GLiNER items modal ─────────────────────────────────────────────
-  shiny::observeEvent(input$open_batch_items, {
-    shiny::showModal(shiny::modalDialog(
-      title = "Batch extract items (GLiNER)",
-      shiny::p(class = "text-muted small",
-        "Enter one field per line as ", shiny::tags$code("label: description"),
-        ". All fields are extracted in a single GLiNER model pass."),
-      shiny::textAreaInput("batch_items_text",
-        label = "Fields (label: description, one per line)",
-        placeholder = paste(
-          "invoice_no: Invoice ID or reference number",
-          "total: Grand total amount payable",
-          "date: Invoice date",
-          sep = "\n"
-        ),
-        rows = 6),
-      shiny::div(
-        class = "d-flex gap-2 mb-2 align-items-end",
-        shiny::textInput("batch_items_page", "Page(s) (blank = whole file)",
-                         placeholder = "1  or  1,3  or  1-5", width = "35%"),
-        shiny::selectInput("batch_items_model", "GLiNER model",
-          choices = .gliner_models,
-          selected = "fastino/gliner2-base-v1", width = "45%"),
-        shiny::div(class = "pb-2",
-          shiny::checkboxInput("batch_items_all_matches", "All matches", value = FALSE))
-      ),
-      shiny::tags$small(class = "text-muted",
-        shiny::icon("robot"),
-        " Requires ", shiny::tags$code("setup_gliner()"), " \u2014 run once, restart R. ",
-        shiny::tags$em("All matches"), " returns every occurrence per field."),
-      footer = shiny::tagList(
-        shiny::modalButton("Cancel"),
-        shiny::actionButton("do_batch_items", "Extract all",
-                            class = "btn-warning", icon = shiny::icon("layer-group"))
-      )
-    ))
-  })
-
-  shiny::observeEvent(input$do_batch_items, {
-    raw_text <- trimws(input$batch_items_text %||% "")
-    if (nchar(raw_text) == 0) {
-      shinyjs::hide("item_spinner")
-      shiny::showNotification("Enter at least one label: description line.",
-                              type = "warning")
-      return()
-    }
-    if (is.null(rv$pdf_path)) {
-      shinyjs::hide("item_spinner")
-      return()
-    }
-
-    # Parse "label: description" lines
-    lines <- Filter(nzchar, trimws(strsplit(raw_text, "\n")[[1]]))
-    parsed <- lapply(lines, function(l) {
-      colon <- regexpr(":", l, fixed = TRUE)
-      if (colon < 2L) return(NULL)
-      list(
-        label = trimws(substr(l, 1L, colon - 1L)),
-        desc  = trimws(substr(l, colon + 1L, nchar(l)))
-      )
-    })
-    parsed <- Filter(Negate(is.null), parsed)
-    if (length(parsed) == 0) {
-      shinyjs::hide("item_spinner")
-      shiny::showNotification(
-        "Could not parse any lines. Use \"label: description\" format.",
-        type = "warning")
-      return()
-    }
-
-    items_vec <- setNames(
-      vapply(parsed, `[[`, character(1), "desc"),
-      vapply(parsed, `[[`, character(1), "label")
-    )
-    page_val  <- .parse_page_range(input$batch_items_page %||% "")
-    model_val       <- input$batch_items_model %||% "fastino/gliner2-base-v1"
-    all_matches_val <- isTRUE(input$batch_items_all_matches)
-
-    tryCatch({
-      tmp <- new.env(parent = emptyenv())
-      tmp$path <- rv$pdf_path
-      tmp$tables <- list(); tmp$items <- list(); tmp$steps <- list()
-      tmp$.replaying <- TRUE; class(tmp) <- "macrox_session"
-
-      select_items_batch(tmp, items = items_vec, page = page_val,
-                         gliner_model = model_val, all_matches = all_matches_val)
-
-      for (lbl in names(tmp$items)) {
-        rv$items[[lbl]] <- tmp$items[[lbl]]
-      }
-      rv$steps <- c(rv$steps, tmp$steps)
-
-      shinyjs::hide("item_spinner")
-      shiny::removeModal()
-      bslib::nav_select("main_tabs", "Items", session = session)
-      shiny::showNotification(
-        paste0("Extracted ", length(tmp$items), " item",
-               if (length(tmp$items) != 1) "s" else "", " via GLiNER."),
-        type = "message")
-    }, error = function(e) {
-      shinyjs::hide("item_spinner")
-      shiny::showNotification(paste("Batch extraction failed:", e$message),
-                              type = "error")
     })
   })
 
@@ -3091,7 +2863,7 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
         it  <- items[[lbl]]
         val <- paste(as.character(it$value), collapse = "; ")
         data.frame(label = lbl, value = val, cast = it$cast %||% NA,
-                   backend = it$backend %||% NA, stringsAsFactors = FALSE)
+                   provider = it$provider %||% NA, stringsAsFactors = FALSE)
       })
       df <- do.call(rbind, rows)
       utils::write.csv(df, file, row.names = FALSE)
@@ -3239,32 +3011,6 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
   )
 }
 
-# --------------------------------------------------------------------------- #
-#  Extraction step deduplication helper                                        #
-# --------------------------------------------------------------------------- #
-
-# When the user re-extracts a table with the same label, replace the existing
-# extraction step in-place rather than appending a duplicate.
-# Downstream transform steps (rename, cast, filter etc.) are preserved so they
-# still apply to the refreshed data on next replay.
-.parse_page_range <- function(txt) {
-  if (is.null(txt) || !nzchar(trimws(as.character(txt)))) return(NULL)
-  txt   <- gsub(" ", "", as.character(txt))
-  parts <- strsplit(txt, ",")[[1L]]
-  pages <- integer(0)
-  for (p in parts) {
-    if (grepl("^\\d+-\\d+$", p)) {
-      bounds <- as.integer(strsplit(p, "-")[[1L]])
-      pages  <- c(pages, seq(bounds[[1L]], bounds[[2L]]))
-    } else {
-      v <- suppressWarnings(as.integer(p))
-      if (!is.na(v)) pages <- c(pages, v)
-    }
-  }
-  pages <- sort(unique(pages[pages >= 1L]))
-  if (length(pages) == 0L) NULL else pages
-}
-
 # Boxes to draw on the page image for the tables detected on `page`.
 .scan_boxes <- function(res, page) {
   tbls <- res[[as.character(page)]]
@@ -3288,46 +3034,6 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
   items
 }
 
-.parse_struct_fields <- function(text) {
-  # Parses lines of the form:
-  #   name: description                     → str field
-  #   name [list]: description              → list field
-  #   name [basic|premium]: description     → enum field (choices = [basic|premium])
-  # Returns list(fields = c(name=desc), list_fields = c(...), enum_fields = c(name="[v1|v2]"))
-  lines <- strsplit(trimws(text), "\n")[[1L]]
-  lines <- trimws(lines)
-  lines <- lines[nzchar(lines)]
-
-  fields      <- character(0)
-  list_fields <- character(0)
-  enum_fields <- character(0)
-
-  for (line in lines) {
-    colon <- regexpr(":", line, fixed = TRUE)
-    if (colon < 2L) next
-    raw_name   <- trimws(substr(line, 1L, colon - 1L))
-    field_desc <- trimws(substr(line, colon + 1L, nchar(line)))
-    if (!nzchar(raw_name) || !nzchar(field_desc)) next
-
-    # Detect bracket annotation: "name [list]" or "name [v1|v2]"
-    bracket <- regmatches(raw_name, regexpr("\\[([^\\]]+)\\]", raw_name, perl = TRUE))
-    if (length(bracket) == 1L) {
-      field_name <- trimws(sub("\\s*\\[[^\\]]+\\]", "", raw_name, perl = TRUE))
-      spec <- gsub("\\[|\\]", "", bracket)
-      if (identical(tolower(spec), "list")) {
-        list_fields <- c(list_fields, field_name)
-      } else {
-        enum_fields[[field_name]] <- paste0("[", spec, "]")
-      }
-    } else {
-      field_name <- raw_name
-    }
-    if (!nzchar(field_name)) next
-    fields[[field_name]] <- field_desc
-  }
-  list(fields = fields, list_fields = list_fields, enum_fields = enum_fields)
-}
-
 # Undo support: a snapshot remembers how many transform steps the table had,
 # so undoing also drops whatever step was recorded after it was taken.
 .transform_step_idx <- function(steps, label) {
@@ -3346,9 +3052,17 @@ mx_app <- function(viewer = c("browser", "dialog", "pane")) {
   if (length(drop) > 0L) steps[-drop] else steps
 }
 
+# --------------------------------------------------------------------------- #
+#  Extraction step deduplication helper                                        #
+# --------------------------------------------------------------------------- #
+
+# When the user re-extracts a table with the same label, replace the existing
+# extraction step in-place rather than appending a duplicate.
+# Downstream transform steps (rename, cast, filter etc.) are preserved so they
+# still apply to the refreshed data on next replay.
 .replace_or_append_extraction <- function(steps, label, new_step) {
   extract_types <- c("select_table", "select_table_llm",
-                     "select_table_local_model", "select_struct")
+                     "select_table_local_model")
   idx <- which(vapply(steps, function(s)
     isTRUE(s$step %in% extract_types) && identical(s$label, label),
     logical(1)))

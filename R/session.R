@@ -122,7 +122,6 @@ mx_session <- function(path = NULL) {
   sess$from_image    <- from_image
   sess$tables     <- list()
   sess$items      <- list()
-  sess$structs    <- list()  # raw select_struct() output (records + confidence)
   sess$steps      <- list()
   sess$text       <- NULL   # lazy page-text cache
   sess$detect     <- NULL   # detect_tables() output cache
@@ -304,11 +303,7 @@ show_steps <- function(sess) {
     filter_rows    = paste0("exclude: ", s$exclude_where),
     fill_down      = paste0("cols: ", paste(s$cols %||% "all", collapse = ", ")),
     clean_numbers  = paste0("cols: ", paste(s$cols %||% "all", collapse = ", ")),
-    select_item    = paste0(
-      "[", s$backend %||% "llm", "] ",
-      if (identical(s$backend, "gliner")) s$gliner_model %||% "gliner2-base"
-      else                                s$provider     %||% "anthropic"
-    ),
+    select_item    = paste0("[llm] ", s$provider %||% "anthropic"),
     paste0("(", s$step, ")")
   )
 }

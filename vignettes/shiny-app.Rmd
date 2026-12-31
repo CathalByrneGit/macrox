@@ -66,14 +66,13 @@ shot("app-extract-setup.png")
 5. Optionally, **draw a box** around the table on the page image and click **Use selection**. This fills in the Top, Left, Bottom and Right fields. Without a box, the whole page is scanned. The **×** next to it removes the selection, and switching the method to `llm` or `local_model` removes it too (to crop for `llm`, draw the box after you have switched).
 6. Click **Extract**. A preview of the table appears, along with a **View in Tables** button that opens it in the Tables tab.
 
-For every method except `local_model`, the four tabs under the method are different ways of telling macrox *where* the table is:
+For every method except `local_model`, the three tabs under the method are different ways of telling macrox *where* the table is:
 
 | Tab | Use it when |
 |---|---|
 | **Box** | You know the page and can draw (or type) the area. The most reliable option. |
 | **Index** | You know the page and that it is, say, the second table on it. |
 | **Fuzzy** | The page number changes between reports, but the table's caption stays similar. |
-| **Struct** | You want records (several fields, one row per entity found) rather than a grid. Needs GLiNER2, set up with `setup_gliner()`. |
 
 The **method** controls *how* the table is read:
 
@@ -216,7 +215,7 @@ See `vignette("macros-and-testing")` for parameterised macros, batch replay and 
 
 ## Other tabs
 
-- **Items** extracts single values, such as an invoice number or a report date, using an LLM or the local GLiNER2 model. See `vignette("llm-integration")` for provider setup.
+- **Items** extracts single values, such as an invoice number or a report date, using an LLM. See `vignette("llm-integration")` for provider setup.
 - **Help** is a one-page summary of the workflow and the extraction methods, inside the app.
 
 To go further, `vignette("extraction-methods")` covers `bbox` tuning, multi-page tables and choosing a method.

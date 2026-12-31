@@ -80,9 +80,9 @@ The app provides a full extraction workflow without writing any R code.  Select 
 
 | Tab | Purpose |
 |---|---|
-| **Extract** | Full PDF viewer, draw-to-select area, method picker (bbox / lattice / stream / local_model / llm), live preview. `←` / `→` navigate pages. Its **Struct** sub-tab extracts structured records (several fields, many rows) via GLiNER2. |
+| **Extract** | Full PDF viewer, draw-to-select area, method picker (bbox / lattice / stream / local_model / llm), live preview. `←` / `→` navigate pages. |
 | **Tables** | One tab per extracted table. Rename, cast types, filter rows, split columns, undo, validate rules, column stats. |
-| **Items** | Extract single metadata fields (invoice numbers, dates, totals) via LLM or GLiNER2. |
+| **Items** | Extract single metadata fields (invoice numbers, dates, totals) with an LLM. |
 | **Steps** | Recorded step badges. Click one to inspect its parameters, or remove it. |
 | **Export** | Download CSV or Excel, or edit and download the YAML macro. |
 | **Run macro** | Run a saved macro against one PDF or several, or compare its output on two PDFs. |
@@ -237,51 +237,6 @@ sess |> select_item("stamp_ref", page = 1L,
 # Review all items
 sess |> show_items()
 ```
-
-### GLiNER2 backend — local, no API key
-
-The GLiNER2 backend extracts fields using a local NLP model.  Runs on CPU, no API key needed.
-
-```{r items-gliner}
-# One-time setup
-setup_gliner()
-
-# Single field
-sess |> select_item("invoice_number",
-  prompt  = "Invoice ID or reference number",
-  backend = "gliner")
-
-# Batch extraction — multiple fields in one model pass (much faster)
-sess |> select_items_batch(c(
-  invoice_no = "Invoice ID or reference number",
-  total      = "Grand total amount payable",
-  due_date   = "Payment due date"
-), cast = c(total = "numeric", due_date = "date:%d/%m/%Y"))
-```
-
-### Structured record extraction
-
-`select_struct()` extracts multiple structured records — like a table, but from unstructured text using GLiNER2.
-
-```{r struct}
-sess |> select_struct("line_items",
-  entity = "LineItem",
-  fields = c(
-    description = "Product or service description",
-    quantity    = "Number of units",
-    unit_price  = "Price per unit"
-  ),
-  list_fields = character(0),
-  page = 1L)
-
-# Convert to a data frame (with optional confidence filtering)
-sess |> struct_to_df("line_items", min_confidence = 0.5)
-
-# The result is now in sess$tables$line_items — clean, rename, export as usual
-sess |> preview("line_items")
-```
-
----
 
 ## Cleaning tables
 
@@ -556,16 +511,7 @@ steps:
     label: report_date
     prompt: "The publication date of this report."
     cast: "date:%B %Y"
-    backend: llm
     provider: anthropic
-
-  - step: select_struct
-    label: line_items
-    entity: LineItem
-    fields:
-      description: "Product or service description"
-      quantity: "Number of units"
-    page: 1
 
   - step: rename_columns
     table: monthly
@@ -633,8 +579,7 @@ observe({
 | Multi-level / spanning headers | `llm` with `schema =` |
 | Complex irregular layout | `llm` |
 | No API key / offline | `bbox`, tabulapdf, or `local_model` |
-| Single metadata fields | `select_item()` with `llm` or `gliner` |
-| Structured records from text | `select_struct()` with GLiNER2 |
+| Single metadata fields | `select_item()` (LLM) |
 
 ---
 
@@ -648,7 +593,6 @@ observe({
 | `cli` | Console output | Yes |
 | `rlang` | `%\|\|%` operator | Yes |
 | `tabulapdf` | `lattice` / `stream` (needs Java) | Suggests |
-| `reticulate` | Python bridge for GLiNER2 | Suggests |
 | `magick` | Page annotation; image cropping for LLM | Suggests |
 | `ellmer` | LLM extraction | Suggests |
 | `validate` | Data quality rules | Suggests |

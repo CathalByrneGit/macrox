@@ -2,7 +2,7 @@
 % Please edit documentation in R/local_model.R
 \name{select_table_local_model}
 \alias{select_table_local_model}
-\title{Extract a table with the local_model engine}
+\title{Extract a table locally with ocrformulas}
 \usage{
 select_table_local_model(
   sess,
@@ -14,18 +14,22 @@ select_table_local_model(
 )
 }
 \arguments{
-\item{sess}{A \code{macrox_session} object.}
+\item{sess}{A macrox session.}
 
-\item{label}{Character label for the extracted table.}
+\item{label}{Table label.}
 
-\item{page}{Page number (integer).}
+\item{page}{One-based PDF page.}
 
-\item{table_index}{Which table to use when several are found on the page
-(default 1).}
+\item{table_index}{One-based table index.}
 
 \item{ocr}{"auto" uses English PaddleOCR when embedded text yields no
 tables. "off" reads embedded text only.}
+
 \item{backend}{NULL or "ocrformulas". Legacy backend names migrate with a warning.}
 }
-\value{The session invisibly, with a recorded step.}
-\description{Use \code{\link{setup_local_model}} once before offline extraction.}
+\value{
+The session invisibly, with a recorded step.
+}
+\description{
+Use \code{\link[=setup_local_model]{setup_local_model()}} once before offline extraction.
+}

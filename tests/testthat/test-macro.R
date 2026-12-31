@@ -159,30 +159,18 @@ test_that(".dispatch_step() handles validate_table when validate available", {
   )
 })
 
-test_that(".dispatch_step() handles select_item with gliner backend", {
-  sess    <- .make_dispatch_sess()
-  mock_py <- list(gliner_extract_item = function(...) "REF-001")
-
-  testthat::local_mocked_bindings(
-    pdf_text       = function(...) list("Reference: REF-001"),
-    .package       = "pdftools"
-  )
-  testthat::local_mocked_bindings(
-    .ensure_gliner = function(...) mock_py
-  )
-
-  macrox:::.dispatch_step(sess, list(
-    step         = "select_item",
-    label        = "ref",
-    prompt       = "Reference number",
-    cast         = NULL,
-    page         = NULL,
-    backend      = "gliner",
-    gliner_model = "fastino/gliner2-base-v1"
-  ))
-
-  expect_true("ref" %in% names(sess$items))
-  expect_equal(as.character(sess$items$ref$value), "REF-001")
+test_that("replaying a macro with a GLiNER step explains that GLiNER was removed", {
+  sess <- .make_dispatch_sess()
+  expect_error(
+    macrox:::.dispatch_step(sess, list(step = "select_item", label = "ref", prompt = "Reference number",
+                                       backend = "gliner", gliner_model = "fastino/gliner2-base-v1")),
+    "GLiNER has been removed")
+  expect_error(
+    macrox:::.dispatch_step(sess, list(step = "select_struct", label = "rows", entity = "row", fields = list(a = "b"))),
+    "GLiNER has been removed")
+  expect_error(
+    macrox:::.dispatch_step(sess, list(step = "struct_to_df", label = "rows")),
+    "GLiNER has been removed")
 })
 
 test_that(".dispatch_step() handles select_item via mocked LLM", {

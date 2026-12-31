@@ -10,7 +10,9 @@ setup_local_model(backend = "ocrformulas")
 \item{backend}{The only backend is "ocrformulas". Old "pleias" and
 "liteparse" values migrate with a warning.}
 }
-\value{Named list of cached artifact paths, invisibly.}
+\value{
+Named list of cached artifact paths, invisibly.
+}
 \description{
 Install ocrformulas from CathalByrneGit/ocrformulas, then run this once.
 Installs CPU ONNX Runtime if needed and caches the checksummed Pleias
