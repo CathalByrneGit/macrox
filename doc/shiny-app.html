@@ -407,9 +407,9 @@ switched).</li>
 along with a <strong>View in Tables</strong> button that opens it in the
 Tables tab.</li>
 </ol>
-<p>For every method except <code>local_model</code>, the four tabs under
-the method are different ways of telling macrox <em>where</em> the table
-is:</p>
+<p>For every method except <code>local_model</code>, the three tabs
+under the method are different ways of telling macrox <em>where</em> the
+table is:</p>
 <table>
 <colgroup>
 <col width="50%" />
@@ -435,12 +435,6 @@ option.</td>
 <td><strong>Fuzzy</strong></td>
 <td>The page number changes between reports, but the table’s caption
 stays similar.</td>
-</tr>
-<tr class="even">
-<td><strong>Struct</strong></td>
-<td>You want records (several fields, one row per entity found) rather
-than a grid. Needs GLiNER2, set up with
-<code>setup_gliner()</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -658,7 +652,7 @@ macros, batch replay and snapshot testing in CI.</p>
 <h2>Other tabs</h2>
 <ul>
 <li><strong>Items</strong> extracts single values, such as an invoice
-number or a report date, using an LLM or the local GLiNER2 model. See
+number or a report date, using an LLM. See
 <code>vignette(&quot;llm-integration&quot;)</code> for provider setup.</li>
 <li><strong>Help</strong> is a one-page summary of the workflow and the
 extraction methods, inside the app.</li>

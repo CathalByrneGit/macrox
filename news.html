@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
-<meta name="generator" content="litedown 1.1.1">
+<meta name="generator" content="litedown 1.1.2">
 <title>News</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/default.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/article.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/copy-button.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/heading-anchor.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/pages.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/site.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.5/css/default.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.5/css/article.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.5/css/copy-button.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.5/css/heading-anchor.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.5/css/pages.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.5/css/site.min.css">
 <meta name="function-index" content="function-index.json">
 </head>
 <body>
@@ -39,7 +39,6 @@
 <li><a href="#sec:licence-notice-for-local-model">Licence notice for local_model</a></li>
 <li><a href="#sec:shiny-app">Shiny app</a></li>
 <li><a href="#sec:post-extraction-steps-now-use-dplyr-and-tidyr">Post-extraction steps now use dplyr and tidyr</a></li>
-<li><a href="#sec:gliner">GLiNER</a></li>
 <li><a href="#sec:fixes">Fixes</a></li>
 <li><a href="#sec:removed">Removed</a></li>
 </ul>
@@ -51,8 +50,16 @@
 <li>Local table extraction now uses ocrformulas exclusively. Install the R
 dependencies and rerun setup_local_model() once. Legacy backend names
 warn and migrate on replay. Review table indices and headers.</li>
-<li>Document scans run one page at a time in R. Python is only initialised
-when explicitly using the separate GLiNER field extractor.</li>
+<li>Document scans run one page at a time in R.</li>
+<li>GLiNER is removed. The <code>gliner</code> backend of <code>select_item()</code> is gone, along with
+<code>setup_gliner()</code>, <code>close_gliner()</code>, <code>select_items_batch()</code>, <code>select_struct()</code>,
+<code>struct_to_df()</code> and the app’s Struct tab and Batch (GLiNER) dialog.
+<code>select_item()</code> now uses an LLM only, and its <code>backend</code>, <code>gliner_model</code> and
+<code>all_matches</code> arguments are gone. <code>reticulate</code> is no longer a suggested
+package, so macrox no longer needs Python at all. A macro that has a GLiNER
+step stops on replay with a message saying so; delete <code>backend: gliner</code> from
+<code>select_item</code> steps to run them with the LLM, and remove <code>select_struct</code> and
+<code>struct_to_df</code> steps.</li>
 </ul>
 <h2 id="sec:macrox-0-1-0" class="unnumbered">macrox 0.1.0</h2>
 <h3 id="sec:new" class="unnumbered">New</h3>
@@ -147,15 +154,6 @@ you give in <code>into</code> instead of passing them through <code>make.names()
 <li>Expression errors from <code>add_column()</code> / <code>filter_rows()</code> now come from <code>dplyr</code>
 (for example “<code>w</code> must be size 4 or 1, not 3”).</li>
 </ul>
-<h3 id="sec:gliner" class="unnumbered">GLiNER</h3>
-<ul>
-<li>GLiNER2.5 models (<code>fastino/gliner2.5-small-v1</code>, <code>-base-v1</code>, <code>-multi-v1</code>) can be
-used wherever a <code>gliner_model</code> is accepted, and are offered in the app’s GLiNER
-model menus. The loader now uses <code>AutoExtractor</code>, which also loads the existing
-<code>gliner2-*-v1</code> models, and falls back to the old class on older <code>gliner2</code>
-versions. <code>setup_gliner()</code> now installs <code>gliner2[local]&gt;=2.2.0</code>. The default
-model is unchanged.</li>
-</ul>
 <h3 id="sec:fixes" class="unnumbered">Fixes</h3>
 <ul>
 <li><code>print()</code> of a <code>diff_replay()</code> result showed a raw list for anyone using the
@@ -183,14 +181,14 @@ name to <code>select_table_local_model</code> in the YAML, or re-record the step
 </main>
 <footer><div class="flex-col">
 <p>Developed by First Last</p>
-<p>Site built with <a href="https://github.com/yihui/litedown">litedown</a> v1.1.1</p>
+<p>Site built with <a href="https://github.com/yihui/litedown">litedown</a> v1.1.2</p>
 </div></footer>
-<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/sidenotes.min.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/toc-highlight.min.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/copy-button.min.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/heading-anchor.min.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/pages.min.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/nav-highlight.min.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/link-functions.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.5/js/sidenotes.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.5/js/toc-highlight.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.5/js/copy-button.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.5/js/heading-anchor.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.5/js/pages.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.5/js/nav-highlight.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.5/js/link-functions.min.js" defer></script>
 </body>
 </html>
